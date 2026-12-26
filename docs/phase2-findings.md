@@ -484,7 +484,7 @@ pending credit for each event its journal has `ARM open=1` for and whose
 profile is still below gold. The application path is the same as the
 recovery one (stage gold + title evaluation + `CREDIT` record).
 
-## Cross-player pending credit (run pending-20261226-062154)
+## Cross-player pending credit (runs pending-20261226-062154, -063709)
 
 The second half of "no loss on disconnect": an eligible player who leaves
 before their own finish gets the credit when they come back. It uses the
@@ -523,11 +523,16 @@ Lab test `bash tools/coop/pending_test.sh`:
 
 ```
 [COOP] journal '...guest/coop_journal.txt': 0 earned event(s), armed masks 00000010 00000000 00000000, credit masks 00000000 00000000 00000000
-[COOP] credit sync: side packet from 08AB400A (host credit mask 00000010 00000000 00000000), 1 pending event(s) queued
-[COOP] pending credit flip=2669: event 4 from the host's campaign (open at GO=1, old medal=-1); staging gold
+[COOP] credit sync: side packet from F97D400A (host credit mask 00000010 00000000 00000000), 1 pending event(s) queued
+[COOP] pending credit flip=2772: event 4 from the host's campaign (open at GO=1, old medal=-1); staging gold
 [COOP] eval done: pending=-1/0/1 open=3 crash_open=1; medals changed: 4:-1>3
-[COOP] pending credit flip=2669: event 4 applied: medal -1 -> 3, open count=3 (journal CREDIT written)
+[COOP] pending credit flip=2772: event 4 applied: medal -1 -> 3, open count=3 (journal CREDIT written)
 ```
+
+   (host side: `credit sync flip=4720: host broadcasting credit mask
+   00000010 00000000 00000000 to 1 member(s)`). The test prints `PASS: the
+   guest left before its finish; on its return the host's campaign mask
+   gave it the pending credit for event 4 (-1 -> 3).`
 
    and its journal gets `CREDIT event=4 a=-1 b=3 c=3` (open count 3 on the
    plain fresh profile). The profile gold is in memory at the lobby; the
