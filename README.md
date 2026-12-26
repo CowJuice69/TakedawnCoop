@@ -108,6 +108,13 @@ host-announced event 4, the decoy stays untouched (`PASS: the guest took
 the host-announced event 4 (2 laps) despite the decoy event 14 sharing its
 track pair; both copies credited event 4.`).
 
+`bash tools/coop/late_winner_test.sh` (~10 minutes) checks the finish
+order: the guest (forced 2nd) crosses the line 600 flips before the host
+(forced 1st) and credits event 4 at once (the title's place sorter makes the
+lone finisher place 1); the host credits when it finishes 1st later and both
+autosave (`PASS: the guest (forced 2nd, first across the line) credited event
+4 at once via the title's place 1 on the lone finisher ...`).
+
 `bash tools/coop/pending_test.sh` (~15 minutes) checks the cross-player
 pending credit: the guest is killed at the GO of the event-4 race (only
 `ARM event=4 a=1` in its journal), the host credits event 4 alone, and when

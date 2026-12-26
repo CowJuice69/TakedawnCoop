@@ -667,6 +667,41 @@ Caveat: the announcement is only sent when the host uses the campaign step
 (`BO3_COOP_HOST_NEXT=1`); a host that picks the track by hand still leaves
 the guest matching by track pair only.
 
+## Finish order: the first across the line credits at once (run late-20261226-180516)
+
+`bash tools/coop/late_winner_test.sh`: fresh profile + seeds 0,1,2,3 +
+`BO3_COOP_LAB_TRACK=3`, host_options picks event 4 with 3 laps; the guest is
+forced to finish (place 2) 300 flips after its GO, the host (place 1) only
+600 flips after its GO (42.633 s race time).
+
+- Guest: `force finish ... flip 4270, 300 flips after the GO: place 2,
+  phase 3`, `FINISH: place=2/2 time=20.867`, `finish flip=4270: no 1st
+  place in the racer table yet (local place=2); waiting`; 8 flips later the
+  title's place sorter has put the lone finished car at place 1:
+  `racers change flip=4278 ... local 0073A1D0 phase=3 place=1` ->
+  `winner: racer slot 1 obj=0073A1D0 (local place=1) flip=4278` -> credit
+  event 4 (`-1 -> 3`, open 7 -> 9), autosave.
+- Host: `force finish ... flip 7139, 600 flips after the GO: place 1,
+  phase 3`, `FINISH: place=1/2 time=42.633`, winner own car `0073A1D0`,
+  credit event 4 (`-1 -> 3`), autosave.
+- `PASS: the guest (forced 2nd, first across the line) credited event 4 at
+  once via the title's place 1 on the lone finisher (gap 8 flip(s)); the
+  host finished 1st later and credited then; both autosaved.`
+
+So in a two-car online race the first finisher becomes place 1 in the
+title's racer table straight away: the OR credit on that copy does not wait
+for the other player, and the still-racing copy credits at its own finish
+(own car 1st, or the remote car seen as 1st if it finished first). The
+720-flip retry window only covers the few flips until the sorter runs; an
+idea to extend it to 7200 flips was tried and reverted (not needed). The
+finished copy stays in the results flow (`0x178`) until the other player
+finishes, and the guest's `td4_stay.sh` keeps pressing Continue on both
+results until both autosaves are written. A first attempt with the host at
+GO+1300 (`late-20261226-174737`, 89 s race time, ~5 min wall at ~3 fps while
+the guest sat on the results) was too long for `POST_TRIES=8`: the guest's
+script gave up before the host's finish and the host autosave was never
+driven; the test now uses GO+600 and `POST_TRIES=24 POST_STEP=60`.
+
 ## Mapping all race events and tracks
 
 - `Data/PrgData.bin` has 32-byte records (starting around 0x2D8):
