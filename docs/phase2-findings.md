@@ -858,6 +858,17 @@ Checks:
   campaign event 24 ...`; both credit event 24 (`-1 -> 3`, open 25 -> 27),
   autosave. `PASS: with the US events gold the campaign advanced to EU event
   24 (Winter City Eastbound, 3 laps) and both copies credited it.`
+- `bash tools/coop/campaign_asia_test.sh` (fresh profile + `BO3_COOP_LAB_GOLD=0..57`
+  so the US and EU regions are staged gold and the first Asia race event is
+  open, default manifest) PASS (`runs/coop/campaignasia-20261226-212101`):
+  host campaign step `host next event 58 'Island Paradise Northbound - Race
+  (World Tour event 58)' -> lobby request track EA5D4000:50530641 laps 3
+  (offered track 32, ...)`, ticker `... - COOP E58 3L`; GO host `campaign
+  event 58 ... matched track EA5D4000:50530641 laps 3 (open=1 old medal=-1)`,
+  guest `host-announced campaign event 58 ...`; both credit event 58
+  (`-1 -> 3`, open 60 -> 61), autosave. `PASS: with the US and EU events gold
+  the campaign advanced to Asia event 58 (Island Paradise Northbound, 3 laps)
+  and both copies credited it.`
 - `bash tools/coop/natural_finish_test.sh` (`tools/coop/lab_campaign_1lap.txt`:
   event 4 at 1 lap, both copies on `RECOMP_DEBUG=autopilot=1`, no
   `BO3_COOP_FORCE_FINISH` / `BO3_COOP_FORCE_PLACE`, default auto credit) PASS

@@ -135,7 +135,9 @@ session with the default manifest (event 4 Downtown Northbound 3 laps, then
 event 6 Waterfront Eastbound 3 laps, both copies crediting both).
 `bash tools/coop/campaign_eu_test.sh` (~11 minutes) stages the US events gold
 (lab) so the campaign advances to EU event 24 Winter City Eastbound (3 laps)
-and both copies credit it.
+and both copies credit it; `bash tools/coop/campaign_asia_test.sh` (~10
+minutes) does the same for the US+EU events gold, reaching Asia event 58
+Island Paradise Northbound (3 laps).
 
 A **natural finish** (no forced-finish lab shortcut) is confirmed:
 `bash tools/coop/natural_finish_test.sh` (~13 minutes) runs event 4 at 1 lap
