@@ -84,6 +84,20 @@ uncredited save must re-stage and evaluate event 4 from the journal
 (`PASS: the guest's event 4 credit was journaled before the kill and
 recovered ...`).
 
+`bash tools/coop/campaign_test.sh` (~9 minutes) checks the host campaign
+step (`BO3_COOP_HOST_NEXT=1`): with the lab manifest
+`tools/coop/lab_campaign_auto.txt` (event 4 = 2 laps) the mod itself takes
+event 4 as the next campaign event, marks its track offered and writes
+C4E45000:C4BD58A3 / 2 laps into the lobby request (no `host_options.py`, no
+`BO3_COOP_LAB_TRACK`); the guest joins with the code and both copies credit
+event 4 (`PASS: the host's campaign step put event 4 ... into the lobby
+itself; both copies credited it.`). `bash tools/coop/campaign2_test.sh` runs
+two races in one session (stay mode) on
+`tools/coop/lab_campaign_auto2.txt`: event 4 (2 laps), then event 6
+(9F445000:C4BD587D, 1 lap) chosen by the host campaign step after event 4
+was credited (`PASS: one session advanced on its own from event 4 (2 laps)
+to event 6 (1 lap) and both copies credited each event.`).
+
 `bash tools/coop/pending_test.sh` (~15 minutes) checks the cross-player
 pending credit: the guest is killed at the GO of the event-4 race (only
 `ARM event=4 a=1` in its journal), the host credits event 4 alone, and when

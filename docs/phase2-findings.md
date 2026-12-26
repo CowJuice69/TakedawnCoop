@@ -548,6 +548,80 @@ as the pending credit line appears (the teardown kills the guest's
 `td4_stay.sh`, which would otherwise wait for a race the stopped host no
 longer starts).
 
+## Host campaign step (run campaign-20261226-165315)
+
+With `BO3_COOP_HOST_NEXT=1` the mod itself takes the host's campaign step
+instead of the lab's `host_options.py`: the host's campaign state is the
+manifest plus the host profile; the next campaign event is the first
+manifest event that is still **open** in the host's profile and has **no
+gold** yet. When the host is in a plain game lobby (flow `0x590`, state
+`0x01`, 90 flips after entering it, lobby view `lv.name[0]` =
+`xnet_hle_gamertag()`) and has not applied an event for this lobby visit:
+
+1. find the track's index in the title's 36-track key table
+   (`0x0039EBC0`, 8 bytes each: lo, hi) and set its flag in the offered
+   tracks array (`0x44D0CC`, count `0x44D164`) if not set, so the Options
+   page would list it too;
+2. write the event's track pair and laps into the lobby request block
+   `0x55DE80`: `w3` (block + `0x0C`) = track A, `w8` (block + `0x20`) =
+   track B, top byte of `w7` (block + `0x1C`) = laps;
+3. write the race key globals `0x463BD8/DC` and set the
+   options-page-returned flag `0x55CBA8` (`scr + 8`) — the same three things
+   `vote.c`'s `host_apply` does for its winning track; the title's own lobby
+   update then sends the request to the guests.
+
+Log: `campaign flip=2838: host next event 4 'US/C2_V2 - Race (World Tour
+event 4)' -> lobby request track C4E45000:C4BD58A3 laps 2 (offered track 3,
+w7 03000000 -> 02000000)`, followed by the probe's
+`flip 2838 lobby-req ... C4E45000 ... 02000000 C4BD58A3 ...`.
+
+`bash tools/coop/campaign_test.sh` with the lab manifest
+`tools/coop/lab_campaign_auto.txt` (event 0 3 laps, event 4 **2 laps**):
+fresh profile + seeds 0,1,2,3, no `host_options.py`, no
+`BO3_COOP_LAB_TRACK`. The host applies event 4 with 2 laps itself; the guest
+joins with the code; GO: host `campaign event 4 ... matched track
+C4E45000:C4BD58A3 laps 2 (open=1 old medal=-1)` (the 2 laps come from the
+mod's `w7` write via `s_last_laps`), guest `... matched track
+C4E45000:C4BD58A3 laps unknown`; host 1st, guest 2nd (host car `0074A7C0`),
+both `medals changed: 4:-1>3`, open 7 -> 9, both autosave. `PASS: the host's
+campaign step put event 4 (C4E45000:C4BD58A3, 2 laps) into the lobby itself;
+both copies credited it.`
+
+Notes: the next-event choice needs the event open on the host; the
+"campaign state" is still derived from the manifest order + host profile
+medals + journal (there is no separate campaign save file yet, and the host
+stays the authority because only its profile selects the event). Leaving
+the lobby (race, results) re-arms the step for the next lobby visit.
+
+### Two races in one session (run campaign2-20261226-171256)
+
+`bash tools/coop/campaign2_test.sh` with
+`tools/coop/lab_campaign_auto2.txt` (event 0 3 laps, event 4 2 laps,
+event 6 1 lap), `RACES=2` stay mode, `BO3_COOP_HOST_NEXT=1` on both copies:
+
+1. Lobby 1: `campaign flip=2904: host next event 4 ... -> lobby request
+   track C4E45000:C4BD58A3 laps 2 (offered track 3, w7 03000000 ->
+   02000000)`. Race 1 GO: host `campaign event 4 ... matched track
+   C4E45000:C4BD58A3 laps 2`, guest `... laps unknown`; host 1st (own car
+   `0073A1D0`), guest 2nd (host car `0074A7C0` at that point); both
+   `eval done ... medals changed: 4:-1>3`, open 7 -> 9, both autosave.
+2. Stay flow takes both copies back to a re-made coded game (`[STAY] in the
+   lobby of 'HostS' as the host/guest`, flow 5D0 -> 590). Leaving the lobby
+   re-armed the campaign step.
+3. Lobby 2: `campaign flip=6900: host next event 6 'US/C1_V2 - Race (World
+   Tour event 6)' -> lobby request track 9F445000:C4BD587D laps 1 (offered
+   track 1, w7 02000000 -> 01000000)`.
+4. Race 2 GO: host `campaign event 6 ... matched track 9F445000:C4BD587D
+   laps 1 (open=1 old medal=-1)`, guest `... laps unknown`; host 1st, guest
+   2nd (winner `0074A7C0`); both `medals changed: 6:-1>3`, open 9 -> 10,
+   both autosave a second time. `PASS: one session advanced on its own from
+   event 4 (2 laps) to event 6 (1 lap) and both copies credited each event.`
+
+The first attempt (`campaign2-20261226-170442`) failed before the race: the
+guest's car-select `a:400` press from `td4_stay.sh` was not taken and the
+guest never printed its lobby line; the identical rerun worked, so that is
+lab-script flakiness, not the campaign step.
+
 ## Mapping all race events and tracks
 
 - `Data/PrgData.bin` has 32-byte records (starting around 0x2D8):
