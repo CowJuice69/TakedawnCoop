@@ -702,6 +702,45 @@ the guest sat on the results) was too long for `POST_TRIES=8`: the guest's
 script gave up before the host's finish and the host autosave was never
 driven; the test now uses GO+600 and `POST_TRIES=24 POST_STEP=60`.
 
+## Default (normal-play) configuration (run default-20261226-182258)
+
+The mod is now **on by default**; no `BO3_COOP_*` flag is needed to play:
+
+- `BO3_COOP=0` (or `off`) turns it off completely (a clean game).
+- `BO3_COOP_PROBE=1` (or `BO3_COOP_VERBOSE=1`) gives the full development log
+  (every `[COOP]` line the lab tests grep). Without it only the important
+  lines are printed (`CPLOGI`): campaign manifest and host campaign step,
+  race arm, winner/FINISH, the credit outcome lines, journal recovery,
+  evaluation with changed medals, side-channel announcements / pending
+  credit, and the `xl:` code-entry cursor line (needed by the code typer).
+- `BO3_COOP_CREDIT` unset = `auto` (credit the manifest event matching the
+  race); `off` / `none` / `0` = no credit; a number forces that event.
+- `BO3_COOP_HOST_NEXT` unset = on (the host campaign step picks the next
+  manifest event in the lobby); `0` / `off` = off. The lab tests that pick
+  the track by hand with `host_options.py` (`credit_test.sh`,
+  `credit_event_test.sh`, `journal_test.sh`, `pending_test.sh`,
+  `late_winner_test.sh`) now pass `BO3_COOP_HOST_NEXT=0`; the campaign and
+  event-sync tests keep `BO3_COOP_HOST_NEXT=1`.
+- Lab-only shortcuts stay env-gated: `BO3_COOP_LAB_GOLD`,
+  `BO3_COOP_LAB_TRACK`, `BO3_COOP_LAPS`, `BO3_COOP_FORCE_FINISH`,
+  `BO3_COOP_FORCE_PLACE`.
+- Manifest: `BO3_COOP_CAMPAIGN` or `coop_campaign.txt` in the working
+  directory. Journal: `BO3_COOP_JOURNAL`, else
+  `<RECOMP_SAVE_DIR>/coop_journal.txt`, else `coop_journal.txt`.
+
+`bash tools/coop/default_test.sh` (user profile `build/td3/saves-ref`, lab
+manifest `tools/coop/lab_campaign_event14.txt`, no probe/credit/host-next
+flags, only the forced finish): the host's default campaign step took event
+14 itself (`campaign flip=2894: host next event 14 ... -> lobby request track
+C4E45000:C4BD58A3 laps 1 (offered track 3, ...)`), announced it
+(`credit sync flip=4640: host announcing campaign event 14 (1 lap(s)) to 1
+member(s)`); the guest took the announcement (`host-announced campaign event
+14 ... matched track C4E45000:C4BD58A3 laps 1 (open=1 old medal=-1)`); both
+credited event 14 (`-1 -> 3`, open 17 -> 19), journals show `CREDIT event=14
+a=-1 b=3 c=19`, both autosaved. Neither log has verbose `flip ... flow` /
+`flip ... lobby:` lines. `PASS: with no mod env flags the host chose event
+14 itself, the guest took the announcement and both credited it (-1 -> 3).`
+
 ## Mapping all race events and tracks
 
 - `Data/PrgData.bin` has 32-byte records (starting around 0x2D8):

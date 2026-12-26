@@ -108,6 +108,17 @@ host-announced event 4, the decoy stays untouched (`PASS: the guest took
 the host-announced event 4 (2 laps) despite the decoy event 14 sharing its
 track pair; both copies credited event 4.`).
 
+The mod is on by default now (no `BO3_COOP_*` flag needed): credit is
+`auto` against the manifest, the host campaign step picks the next event in
+the lobby, and only the important `[COOP]` lines are logged (`BO3_COOP=0`
+turns the mod off; `BO3_COOP_PROBE=1` gives the full lab log; lab shortcuts
+like `BO3_COOP_FORCE_FINISH` / `BO3_COOP_LAB_*` stay env-gated).
+`bash tools/coop/default_test.sh` (~9 minutes) checks this normal-play
+configuration: with no probe/credit/host-next flags the host chooses event
+14 itself, the guest takes the announcement and both credit it
+(`PASS: with no mod env flags the host chose event 14 itself, the guest
+took the announcement and both credited it (-1 -> 3).`).
+
 `bash tools/coop/late_winner_test.sh` (~10 minutes) checks the finish
 order: the guest (forced 2nd) crosses the line 600 flips before the host
 (forced 1st) and credits event 4 at once (the title's place sorter makes the
