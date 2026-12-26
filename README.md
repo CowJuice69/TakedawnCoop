@@ -84,6 +84,14 @@ uncredited save must re-stage and evaluate event 4 from the journal
 (`PASS: the guest's event 4 credit was journaled before the kill and
 recovered ...`).
 
+`bash tools/coop/pending_test.sh` (~15 minutes) checks the cross-player
+pending credit: the guest is killed at the GO of the event-4 race (only
+`ARM event=4 a=1` in its journal), the host credits event 4 alone, and when
+the guest returns to a new lobby the host broadcasts its campaign credit
+mask on the Takedawn side channel (the track vote's 24-byte channel); the
+guest applies the pending credit (`pending credit ... event 4 applied:
+medal -1 -> 3`, `CREDIT event=4` in its journal).
+
 ## Quick test (Git Bash, from `takedawn/`)
 
 Close any running Takedawn/burnout3 first, then:
@@ -119,9 +127,10 @@ For debugging, the interesting lines are:
   the OR rule currently works when both players finish (each copy scans the
   racer array for a 1st place at its own finish). A credit earned but not
   yet autosaved is journaled and recovered at the next start
-  (`tools/coop/journal_test.sh`); a DNF/disconnect before a player's finish
-  still needs the cross-player pending-credit sync (planned on the
-  track-vote side channel; see `docs/phase2-findings.md`).
+  (`tools/coop/journal_test.sh`); an eligible player who leaves before their
+  own finish gets the pending credit when they return (`tools/coop/pending_test.sh`
+  via the track-vote side channel). The campaign state is the journal's
+  CREDIT set; a host-chosen next event and campaign sync are still to do.
 - Campaign manifest has event 0 and event 4 (the next Race); there is no
   host-chosen next-event progression yet. For event 4 the lab unlocks the
   campaign track in the lobby with the env flag `BO3_COOP_LAB_TRACK`; the

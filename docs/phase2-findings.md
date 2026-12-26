@@ -484,6 +484,65 @@ pending credit for each event its journal has `ARM open=1` for and whose
 profile is still below gold. The application path is the same as the
 recovery one (stage gold + title evaluation + `CREDIT` record).
 
+## Cross-player pending credit (run pending-20261226-062154)
+
+The second half of "no loss on disconnect": an eligible player who leaves
+before their own finish gets the credit when they come back. It uses the
+Takedawn side channel the track vote already uses (24 opaque bytes,
+`xnet_hle_vote_send` / `xnet_hle_vote_get` / `xnet_hle_vote_members`, the
+title's UDP paths via `xr_vote_make`/`xr_vote_get`). `vote.c`'s lobby frame
+drain now hands packets that are neither `VK_STATE` nor `VK_CHOICE` to
+`bo3_coop_probe_side_packet(from, data)` (declared in `coop_probe.h`).
+
+Packet: `[0]='C' [1]='P' [2]=1 [3]=0 [4..15]=73-bit mask [16..23]=0`.
+
+- **Host**: while in a game lobby (flow `0x590`) and holding a non-empty
+  credit mask, every 20 flips it sends the mask (events with a `CREDIT`
+  record in its journal, plus credits earned this session) to every other
+  member. Host check = `xnet_hle_lobby_view_get` + `lv.name[0]` equals
+  `xnet_hle_gamertag()` (the same check quickplay.c uses), recipients from
+  `xnet_hle_vote_members`. Log: `credit sync flip=N: host broadcasting
+  credit mask 00000010 00000000 00000000 to 1 member(s)`.
+- **Guest**: the callback checks the mask against the masks loaded from its
+  own journal: an event with `ARM event=E a=1` (it was open at the GO of an
+  earlier race = eligible), no `CREDIT`, and below gold in the current
+  profile is queued. On the next flip (`cp_credit_sync`) it is applied with
+  the same path as the journal recovery: stage gold, title evaluation,
+  `CREDIT` record. The evaluation is not run inside the title's lobby frame.
+
+Lab test `bash tools/coop/pending_test.sh`:
+
+1. host + guest as in the event-4 test; at the guest's GO (`race arm ...`,
+   `ARM event=4 a=1` in the guest journal) the guest's game is killed
+   before its finish. The host finishes 1st alone, credits event 4
+   (`WIN`, `CREDIT event=4 a=-1 b=3 c=9` in the host journal, open 7 -> 9).
+2. the guest returns: a new guest copy starts from the guest's uncredited
+   save with the guest journal (`ARM event=4 a=1`, no `CREDIT`) and joins a
+   new coded game of a host copy carrying the phase-1 host journal. Log of
+   the returning guest:
+
+```
+[COOP] journal '...guest/coop_journal.txt': 0 earned event(s), armed masks 00000010 00000000 00000000, credit masks 00000000 00000000 00000000
+[COOP] credit sync: side packet from 08AB400A (host credit mask 00000010 00000000 00000000), 1 pending event(s) queued
+[COOP] pending credit flip=2669: event 4 from the host's campaign (open at GO=1, old medal=-1); staging gold
+[COOP] eval done: pending=-1/0/1 open=3 crash_open=1; medals changed: 4:-1>3
+[COOP] pending credit flip=2669: event 4 applied: medal -1 -> 3, open count=3 (journal CREDIT written)
+```
+
+   and its journal gets `CREDIT event=4 a=-1 b=3 c=3` (open count 3 on the
+   plain fresh profile). The profile gold is in memory at the lobby; the
+   journal record keeps it across restarts (recovery) and the next title
+   autosave writes it.
+
+Notes / limits: the match is by event index only (no shared round id), so
+if a guest once armed an eligible event and the host has a `CREDIT` for it
+from any session, the guest receives the pending credit; the host must
+have a lobby view with the guest (the packet is sent to the members
+`xnet_hle_vote_members` lists). `pending_test.sh` stops the guest as soon
+as the pending credit line appears (the teardown kills the guest's
+`td4_stay.sh`, which would otherwise wait for a race the stopped host no
+longer starts).
+
 ## Mapping all race events and tracks
 
 - `Data/PrgData.bin` has 32-byte records (starting around 0x2D8):
@@ -602,12 +661,12 @@ and is what `credit_test.sh` copies for the two copies.
   uses the same player phase 2 -> 3 observation and the same racer-array
   scan, but a full real autopilot race has not finished on this PC (slow;
   killed after ~15 minutes even with the lab 1-lap lobby request).
-- Disconnect-resilience: the local half is done (credit journal + recovery
-  at boot, `journal_test.sh` PASS). Still open: the cross-player pending
-  credit. The OR rule is evaluated when the local player finishes or when a
-  remote winner is seen; if a player never finishes (DNF/disconnect before
-  their finish) that copy never runs the check and needs the pending-credit
-  sync (planned on the track-vote side channel; see the journal section).
+- Disconnect-resilience: both halves are in place in the probe: the credit
+  journal + recovery at boot (`journal_test.sh`) and the cross-player pending
+  credit on the Takedawn side channel (`pending_test.sh`): an eligible guest
+  killed at the GO gets event 4 when it returns to the host's lobby. The
+  campaign state is still the journal's CREDIT set (no separate campaign
+  file / host-chosen next event yet).
 - Both copies must be given the same target event (both use `auto` on the
   fresh profile, which chooses event 0); host-chosen event sync is not
   implemented yet.
