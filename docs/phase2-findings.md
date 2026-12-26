@@ -741,6 +741,40 @@ a=-1 b=3 c=19`, both autosaved. Neither log has verbose `flip ... flow` /
 `flip ... lobby:` lines. `PASS: with no mod env flags the host chose event
 14 itself, the guest took the announcement and both credited it (-1 -> 3).`
 
+## Campaign ticker in the lobby (run ticker-20261226-184011)
+
+The co-op campaign now shows its event in the lobby's own status line
+(`online.c` `status_tick` -> `lobby_line`, the ticker text at the top of
+the lobby screen):
+
+- `bo3_coop_probe_ticker(out, n)` (coop_probe.c, declared in coop_probe.h)
+  builds the short upper-case text `COOP E<event> <laps>L` from the event
+  the host campaign step applied in this lobby (`s_camp_last_ev`) or, on a
+  guest, the event the host announced (`s_host_ev` / `s_host_ev_laps`); 0
+  when the mod is off or there is nothing to show.
+- `status_tick` appends ` - COOP E14 1L` to the title's status text when it
+  fits in the title's line buffer (`LINE_UNITS - 1` = 63 UTF-16 units), and
+  logs `[COOP] ticker: '<text>'` when the text changes.
+
+Observed in the lab (default mod, user profile + `lab_campaign_event14.txt`):
+
+```
+host : 'CODE VL8TB - HOST: PRESS START WHEN READY - COOP E14 1L'
+guest: 'CODE VL8TB - WAITING FOR THE HOST - COOP E14 1L'
+```
+
+The suffix is dropped while the status is longer (e.g. `CODE VL8TB -
+WAITING FOR PLAYERS 2/6 - 1 PICKING A CAR`, 53 chars) and comes back when
+it fits again. A captured host frame shows the title drawing the ticker
+line `CODE VL8TB - HOST: PRESS START WHEN READY - COOP E14 1L`; the same
+frame's bottom line reads `...own Northbound - 1 Lap - No series lock` /
+`Single Race - ...`, confirming the chosen track US/C2_V2 =
+`C4E45000:C4BD58A3` is **Downtown Northbound** and the 1 lap came through.
+
+`bash tools/coop/ticker_test.sh` PASS (`runs/coop/ticker-20261226-184011`,
+frame `host/burst-tk/fb_flip_05499.png`): `PASS: both lobbies show the
+campaign event in the ticker ('... - COOP E14 1L').`
+
 ## Mapping all race events and tracks
 
 - `Data/PrgData.bin` has 32-byte records (starting around 0x2D8):

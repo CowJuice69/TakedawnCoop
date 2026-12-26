@@ -119,6 +119,12 @@ configuration: with no probe/credit/host-next flags the host chooses event
 (`PASS: with no mod env flags the host chose event 14 itself, the guest
 took the announcement and both credited it (-1 -> 3).`).
 
+`bash tools/coop/ticker_test.sh` (~8 minutes) checks the campaign ticker in
+the lobby: the title's own status line gets the chosen event appended when
+it fits (`CODE ... - HOST: PRESS START WHEN READY - COOP E14 1L` on the
+host, `... WAITING FOR THE HOST - COOP E14 1L` on the guest) and a host
+frame is captured for the visual check.
+
 `bash tools/coop/late_winner_test.sh` (~10 minutes) checks the finish
 order: the guest (forced 2nd) crosses the line 600 flips before the host
 (forced 1st) and credits event 4 at once (the title's place sorter makes the
