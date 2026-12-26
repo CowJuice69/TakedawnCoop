@@ -1,0 +1,9 @@
+# The takedawn fork lives in its own repository (Coop branch); the lab
+# run folders, build outputs and the toolkit checkout are not part of this
+# notes repository.
+/takedawn/
+/xboxrecomp/
+/build/
+/runs/
+__pycache__/
+*.pyc

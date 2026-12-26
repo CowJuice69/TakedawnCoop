@@ -1,0 +1,137 @@
+# Takedawn Co-op World Tour
+
+Working project folder for an online co-op World Tour mod of Takedawn 0.3.1.
+
+- `takedawn/` - fork of xenophobentx/takedawn v0.3.1, branch `coop`
+  (commit "Add online-to-career credit probe and LAN lab scripts").
+- `xboxrecomp/` - toolkit at tag `takedawn-0.3.1`.
+- `docs/design.md` - agreed rules, architecture, status.
+- `docs/lab.md` - how to run the two-copy LAN lab and the one-command credit test.
+- `docs/phase2-findings.md` - technical map of the career and online flows,
+  addresses, and what is verified.
+- `tools/xbe.py`, `tools/genfunc.py`, `tools/eventmap.py`, `tools/trackmap.py` -
+  helpers used for the analysis (World Tour event -> track key -> track file
+  mapping included).
+
+## What works now
+
+The first prototype, verified end to end with two LAN copies on one PC:
+
+1. Both copies play an online Single Race on Silver Lake Southbound (the
+   online Quick Play default). That is the same track and mode as World Tour
+   event 0: USA > Silver Lake > RACE (Compact). At the GO, `coop_campaign.txt`
+   matches the race's track pair and laps to event 0; each copy snapshots
+   whether event 0 is open in its local profile.
+2. The host finishes 1st and the guest finishes 2nd (the lab forces the
+   finishes after GO; real finishes use the same phase 2 -> 3 observation and
+   the racer array scan).
+3. The finish scans the racer array `0x73A1A8` for any car with `phase 3,
+   place 1`: on the host it is its own car; on the guest it is the host's
+   remote car. So the losing guest also credits through the OR rule, as long
+   as its local event was open at GO.
+4. Each copy stages a gold medal for that World Tour event, runs the title's
+   profile evaluation, and the title's post-race autosave writes it.
+5. Verified: event 0 medal -1 -> 3 on both; open race events 1 -> 4; both
+   reach the autosave page.
+
+Also verified in the lobby: the host's Options page (Y -> GAME OPTIONS) can
+set GAME MODE, REGION, TRACK, LAPS and SERIES LOCK; setting LAPS to 1
+changes the lobby request w7 from `0x3000000` to `0x1000000` through the
+title itself. In a coded CREATE GAME, REGION must be set to a concrete region
+before TRACK becomes editable, and TRACK only cycles the tracks unlocked in
+that profile (a fresh profile has only Silver Lake; the user-profile test
+cycled 8 USA tracks). Chosen track 5 (`EA845000:C4BD58C9`, Silver Lake
+Northbound) was applied to the lobby request at flip 4804. A natural autopilot
+race still did not finish on this PC, so the scoring tests keep using the lab
+forced finish.
+
+The Options page is now driven with feedback instead of blind presses:
+`tools/coop/host_options.py <rundir> <trackA:trackB> <laps>` reads the
+probe's `lobby:` and `OPT region=R track=T laps=L key=A:B` lines and
+presses the pad until REGION is USA, the wanted track pair is selected and
+LAPS has the wanted value, then verifies the `lobby-req` line the title
+sends. The probe also logs the Takedawn Online page's code-entry cursor
+(`xl: page=... cursor=R count=C`), which `td5_codekeys.py` uses so the guest
+can reliably type the code and join a coded CREATE GAME.
+
+`bash tools/coop/credit_event_test.sh` runs the whole second-event lab:
+coded host -> host_options.py picks the event's track and laps in Options ->
+guest joins with the code -> forced 1st/2nd -> credit check. Two lab setups
+have printed PASS:
+
+- **World Tour Race event 4** (fresh profile + `BO3_COOP_LAB_GOLD=0,1,2,3`
+  so event 4 is open with no medal, + `BO3_COOP_LAB_TRACK=3` so the lobby
+  offers its track US/C2_V2): both copies credit event 4 (-1 -> 3);
+  `SAVE_HOST=SAVE_GUEST=../build/coop/saves-fresh-ref HOST_GOLD=0,1,2,3
+  GUEST_GOLD=0,1,2,3 LAB_TRACK=3 EVENT=4 TRACK=C4E45000:C4BD58A3 LAPS=3`.
+- **Event 14** (lab target, type field 3) on the user profile
+  (`build/td3/saves-ref`) with
+  `EVENT=14 TRACK=C4E45000:C4BD58A3 LAPS=1
+  CAMPAIGN=tools/coop/lab_campaign_event14.txt`: both copies credit it, and
+  with `SAVE_GUEST=../build/coop/saves-fresh-ref EXPECT=host_only` the
+  unlock gate refuses the guest.
+
+The lobby's offered tracks are the flags at `0x44D0CC` (rebuilt by the
+profile evaluation: a track is offered when a race event on it is open and
+has a medal, plus starter track 4); `BO3_COOP_LAB_TRACK` adds one flag in
+memory. See `docs/phase2-findings.md` for the rule, the two profile buffers
+and the run ids.
+
+`bash tools/coop/journal_test.sh` (~11 minutes) checks the credit journal:
+an event-4 race is credited, the guest's game is killed right after its
+credit and before the title's autosave, and a recovery copy on the
+uncredited save must re-stage and evaluate event 4 from the journal
+(`PASS: the guest's event 4 credit was journaled before the kill and
+recovered ...`).
+
+## Quick test (Git Bash, from `takedawn/`)
+
+Close any running Takedawn/burnout3 first, then:
+
+```bash
+bash tools/coop/credit_test.sh
+```
+
+It takes about 7-10 minutes and prints PASS with the `[COOP]` credit lines.
+Logs are left under `runs/coop/credit-<timestamp>/` (host/log.txt,
+guest/log.txt). The test uses `build/coop/saves-fresh-ref` (fresh Profile 1)
+and the repo-root `coop_campaign.txt` manifest (event 0 and event 4 for now).
+
+For debugging, the interesting lines are:
+
+```
+[COOP] campaign manifest 'coop_campaign.txt': 2 event(s)
+[COOP] race arm flip=...: campaign event 0 'Silver Lake Southbound - Race (World Tour event 0)' matched track EA5D4000:C4BD58C9 laps 3 ... [snapshot at GO]   (host)
+[COOP] race arm flip=...: campaign event 0 '...' matched track EA5D4000:C4BD58C9 laps unknown [snapshot at GO]   (guest)
+[COOP] racers go+180 ... car=... phase=2 place=... (host and guest cars)
+[COOP] FINISH: place=1/2 ...            (host)
+[COOP] FINISH: place=2/2 ...            (guest)
+[COOP] winner: racer slot 0 obj=... (local place=2)   (guest: host's car)
+[COOP] credit: event 0, open at GO=1, old medal=-1 ...
+[COOP] eval done: pending=-1 ... medals changed: 0:-1>3
+[COOP] credit: after evaluation: pending=-1 ... event medal -1 -> 3, open count=4
+[STAY] the save is written: the autosave page's Continue
+```
+
+## Not yet done
+
+- Real online campaign layer: host picks the event, guest joins, next event;
+  the OR rule currently works when both players finish (each copy scans the
+  racer array for a 1st place at its own finish). A credit earned but not
+  yet autosaved is journaled and recovered at the next start
+  (`tools/coop/journal_test.sh`); a DNF/disconnect before a player's finish
+  still needs the cross-player pending-credit sync (planned on the
+  track-vote side channel; see `docs/phase2-findings.md`).
+- Campaign manifest has event 0 and event 4 (the next Race); there is no
+  host-chosen next-event progression yet. For event 4 the lab unlocks the
+  campaign track in the lobby with the env flag `BO3_COOP_LAB_TRACK`; the
+  mod itself should set that offered-track flag (0x44D0CC) when the host
+  picks the next campaign event.
+- A guest still has no lap count in its lobby request and there is no
+  campaign-state sync yet (the host chooses the event and the guest joins
+  manually with the code in the lab).
+- The guest has no lap count in its lobby request (matches manifest by
+  track pair, first match): keep one manifest line per track pair until the
+  guest learns the laps.
+- In-game campaign UI.
+- A natural real finish: autopilot races on this PC are too slow to finish.

@@ -1,0 +1,617 @@
+# Phase 2 findings (Career + online mapping)
+
+NTSC-U, 2026-12-25. All addresses are Xbox VAs; the current build is the
+`coop` branch of takedawn v0.3.1.
+
+## Career event data
+
+- There are **73 race events** (indexes 0..72) and **100 crash junctions**
+  in the career profile:
+  - race medals: `profile + 0x386 + event` (byte: 0 none, 1 bronze, 2 silver,
+    3 gold),
+  - crash medals: `profile + 0x3CF + event`,
+  - open flags (rebuilt from the profile): `0x44D01F[e]` and `0x44D068[e]`,
+    counts `0x44D15C` and `0x44D160`,
+  - the current profile pointer is at `0x44CFBC` (the profile buffer was
+    `0x44CB20` in our runs).
+- **Event lookup by result keys**: `sub_00157E60(keyA, keyB)` returns the race
+  event index (0..72) or -1. It scans 73 pairs of dwords at `0x39DF38`.
+  Seven entries are Grand Prix markers `(0..6, 0)`; for those it scans the GP
+  round tables (`counts` at `0x39E778`: 3,3,3,3,4,4,4; table pointers at
+  `0x3ED0F8`). Crash junctions use `sub_00157720(keyA, keyB)` and 100 pairs at
+  `0x39D870`.
+- **Result staging**: `sub_0001DFC0` (EAX = event index, EBX = medal, EDX =
+  kind, ESI = profile) writes the pending result:
+  - `profile + 0x380` = event index,
+  - `profile + 0x384` = medal (3 = gold),
+  - `profile + 0x385` = kind (1 = race event, 0 = crash event).
+  It only does so when the new medal is better than the one stored.
+- **Profile evaluation**: `sub_0001BE60` (EAX = profile) first calls
+  `sub_0001BBE0` to commit the pending result into the profile, then rebuilds
+  the open arrays (`sub_0001C340` etc.) and other derived data.
+  Its end (`0x1BFC4`) is the `ua_eval` mark used by `unlockall.c`.
+- **Career result screen path**: `sub_00061FC0` works out a medal (0 -> 3,
+  1 -> 2, 2 -> 1, else 0) and calls `sub_0001DFC0` with the current profile.
+  The result keys come from `[0x463C08] + 0x34`, fields `+0x08` and `+0x0C`.
+- World Tour first event via the sweep script (`bootmain`, A, A, A, A) loaded
+  `US/M1_V2` and player car `HSPC/CAR24`; the first A opens Crash Nav, the
+  following As pick the first region / location / event.
+
+## Online race path
+
+- Online game stage vtable: `0x3A9E5C`. Offline stage vtable: `0x3A9ACC`.
+- Player car object: `0x73A1D0` (same offsets as `autopilot.c`):
+  - `+0x134C` phase (1 before GO, 2 in play, 3 finished),
+  - `+0x10D0` int16 place (1 = first),
+  - `+0x10DC` float race time, `+0x10E4` laps, `+0x110C` best lap,
+  - racers count at `0x73A19C`.
+- **Racer array / places**: `0x73A1A8` is an array of `0x73A19C` car object
+  pointers (8 dwords before the local car at `0x73A1D0`). `sub_0018E890`
+  sorts it and writes `place` (`+0x10D0`) 1..N on those objects; each has the
+  same `phase`/`time` offsets as the local car. In an online race the local
+  car is `0x73A1D0` on both copies; the remote car exchange was seen at
+  `0x74A7C0` (not fixed in general). The racer table at `0x64B38C` (0x30
+  bytes each) is a separate array; its `+0` pointers matched the network
+  wrappers seen in the logs and are not what the place code uses.
+- Remote finish states do reach the other copy: on the guest, the host's car
+  (`0x74A7C0` there) showed `phase=3 place=1` before the guest's own finish.
+- Online lobby request block: `0x55DE80`, 11 dwords. Quick Play Single Race
+  defaults seen: `w2 = 6` (player limit), `w6 = 0x01010024` (language/flags),
+  `w7 = 0x03000000` (the lap count is its top byte; 1 lap = `0x01000000`),
+  `w3:w8` = the track key pair (matches the `0x463BD8/DC` globals when the
+  race starts). Example: `EA5D4000:C4BD58C9` loaded `US/C3_V1`. Track choice
+  is random per Quick Play game.
+  Setting LAPS in the host's Options page is the reliable way: the title
+  sends the change itself and the request becomes `w7 = 0x01000000` (verified
+  in hostI, log flip 4244). The lab env `BO3_COOP_LAPS=1..9` rewrites w7
+  directly every frame while flow `0x590`; the title overwrites it back to
+  `0x03000000` on some frames and it does not send a `gset`, so it is only a
+  probe and is not relied on.
+- The online flow reaches the lobby at flow `0x590`, stage module switch
+  `0x18` -> `0x1E?` then `0x18` / `0x1C8` / `0x30`; results at `0x178`.
+- Autopilot in an online Single Race is very slow on this PC (not finished
+  after 15 minutes in the first run). Even with the host's Options page set
+  to LAPS 1 and two autopilot copies (hostI/guestI), the race (started 02:04,
+  guest log) had not finished by 02:10; the race clock at go+180 was already
+  12.0 s. A natural finish therefore remains unverified; quick lab iterations
+  still use the test-only forced finish (`BO3_COOP_FORCE_FINISH=<flips>`).
+
+## Host lobby Options page (pad navigation)
+
+Verified on `hostH`/`hostI` with screenshots and the lobby request log:
+
+- **Y** in the lobby opens the player menu, rows in order:
+  0 `START GAME`, 1 `CHANGE VEHICLE`, 2 `GAME OPTIONS`, 3 `CHANGE VOICE
+  OUTPUT`, 4 `LEAVE GAME`. The cursor starts at `START GAME`; **Down, Down,
+  A** opens the Options page. (The page briefly shows `UPDATING PLAYER
+  OPTIONS...` before drawing.)
+- Options page rows: 0 `GAME MODE` (default `Single Race`), 1 `REGION`
+  (`USA`), 2 `TRACK` (`Silver Lake Southbound`), 3 `LAPS` (`3`), 4
+  `SERIES LOCK` (`None`). **Down** moves rows, **Left/Right** changes a value,
+  **A** is `Continue`.
+- To set 1 lap from the menu: `Y`, Down, Down, A, Down, Down, Down, Left,
+  Left, A (or one Left if already at 2). Each pad press wants about 1 s of
+  spacing; appending commands to `cmds.txt` too fast loses some (the lobby
+  request then shows the wrong lap count).
+- After Continue the lobby bottom line reads `... - 1 Lap - ...`, and
+  `lobby-req` changes w7 from `0x03000000` to `0x01000000` via the title
+  itself. This is the hook a host-chosen campaign event will use for laps,
+  mode, track and class; the remaining question is what values (track key
+  pair, mode bits) correspond to each World Tour event.
+
+## Lobby menu state logging (for automation)
+
+The probe logs lobby screen changes while flow 0x590:
+
+```
+[COOP] flip N lobby: state=0x.. cursor=c/n optrow=r actions=a0 a1 a2 a3 a4 a5 a6 a7
+```
+
+- `state` = byte at `0x55CBA0 + 0x13AC`: `0x01` plain lobby, `0x00` the Y menu
+  open, `0x0D` the Options page (also seen briefly during transitions).
+- `cursor/count` = words at `0x55CBA0 + 0x1284` / `+0x1286`; the row actions
+  are at `+0x12C0` (8 dwords). With hostK the 5-row menu had actions
+  `[0, 1, 2, 4, 6]`: row 0 START GAME, row 1 CHANGE VEHICLE, row 2 GAME
+  OPTIONS (action 2), row 3 CHANGE VOICE OUTPUT, row 4 LEAVE GAME. Y always
+  opens the menu with cursor 0/5, even after having used GAME OPTIONS before.
+- `optrow` = word at `0x564900 + 4`: the Options page row cursor: 0 GAME
+  MODE, 1 REGION, 2 TRACK, 3 LAPS, 4 SERIES LOCK (more rows in Road Rage).
+  Down on the options page moved it 0 -> 1 -> 2 as expected.
+
+What the screenshots showed:
+
+- **Quick Play Single Race** (`hostK`): Options page had GAME MODE Single
+  Race, REGION USA, TRACK `Random` **greyed out** (not selectable), LAPS 3,
+  SERIES LOCK None. Right on GAME MODE changed it to Road Rage and the page
+  grew BLUE TEAM SERIES LOCK, RED TEAM SERIES LOCK and RED TEAM INFINITE BOOST
+  rows; Left put it back to Single Race.
+- **Coded CREATE GAME** (`hostL`/`hostN`): Options page opened with REGION
+  `Random`, TRACK `Random` greyed. Right on REGION changed it to `USA` and
+  made TRACK active (white with arrows), still showing `Random`. This time a
+  Right on TRACK did work: the Options page fields (logged since hostN as
+  `optpage` / `OPT hi`) showed the choice indexes, and the screen then read
+  `TRACK Silver Lake Southbound`.
+- The Options page's choice fields (from `onlinebot.c`, confirmed in hostN):
+  - `page + 0x6E8` = region index (1 = USA; 0 = Random),
+  - `page + 0x6EC` = track index (0 = Random; 1 = the first concrete track,
+    which displayed `Silver Lake Southbound`),
+  - track key pairs at `page + 0x120 + 8 * track_index`; with track index 1
+    it read `EA5D4000:C4BD58C9`.
+  Selecting Silver Lake (index 1) and Continue did not change the lobby
+  request because that pair was already the current track. Re-opening the
+  Options page reset the track choice to 0 (`Random`) again, while REGION
+  stayed `USA`; so a chosen track has to be set on each visit.
+- The page also stores **LAPS at `page + 0x6F0`** (verified in hostQ: Left on
+  the LAPS row changed that word 3 -> 2 -> 1).
+- Probe log line for automation (logged when the page opens and whenever one
+  of the choices changes):
+
+```
+[COOP] flip N OPT region=R track=T laps=L key=AAAAAAAA:BBBBBBBB
+```
+
+  (the raw `optpage` / `OPT hi` dumps of an earlier probe revision are not
+  needed any more and were replaced by this line).
+
+Blind press sequences are unreliable without this state log: the Y menu
+resets its cursor to 0, the Options page shows `UPDATING PLAYER OPTIONS...`
+for a moment after opening and drops early presses, and a key press has no
+effect until the next log line shows it.
+
+### TRACK cycling verified (hostO/hostP)
+
+The page cycles only through the tracks **unlocked in that copy's profile**
+for the chosen REGION (plus a `Random`/current slot 0):
+
+- **Fresh profile** (`hostO`, saves-fresh-ref), region USA: Right on TRACK
+  alternated `track` 1 <-> 0, both showing `Silver Lake Southbound`/`Random`;
+  only Silver Lake (`EA5D4000:C4BD58C9`) is open there, so there was one
+  concrete choice.
+- **User profile** (`hostP`, build/td3/saves-ref), region USA: Right cycled
+  through 8 concrete tracks and then wrapped to 0. Index, key pair and folder
+  (from Gamedata.bgd / trackmap.py):
+
+| track | key pair | folder |
+|---|---|---|
+| 1 | `9F1D4000:C4BD587D` | US/C1_V1 |
+| 2 | `C4BD4000:C4BD58A3` | US/C2_V1 |
+| 3 | `C4E45000:C4BD58A3` | US/C2_V2 |
+| 4 | `EA5D4000:C4BD58C9` | US/C3_V1 (Silver Lake Southbound) |
+| 5 | `EA845000:C4BD58C9` | US/C3_V2 (Silver Lake Northbound) |
+| 6 | `0C1D4000:C4BDA5FA` | US/P1_V1 |
+| 7 | `0C445000:C4BDA5FA` | US/P1_V2 |
+| 8 | `31E45000:C4BDA620` | US/P2_V2 |
+
+- Pressing Continue at `track` 5 changed the lobby request from
+  `EA5D4000:C4BD58C9` to `EA845000:C4BD58C9` (flip 4804), with laps still
+  `0x03000000`: **track selection from the real Options page works.**
+- The order is the profile's unlocked-track order, not tlist order. A campaign
+  that uses other tracks therefore needs the host profile to have those
+  tracks unlocked (or to pick events whose tracks it has).
+
+### Host Options automation (`tools/coop/host_options.py`)
+
+`py -3 tools/coop/host_options.py <rundir> <trackA:trackB|any> <laps>` drives
+the host's real Options page with feedback from the probe log:
+
+1. wait until the host is in the plain lobby (`lobby: state=0x01`),
+2. `Y`, move the menu cursor to row 2 (GAME OPTIONS), `A`, wait for
+   `state=0x0D` and a fresh `OPT` line, then let the updating page settle,
+3. move to optrow 1 (REGION), press Right until `region=1` (USA),
+4. move to optrow 2 (TRACK), press Right until `key` is the wanted pair
+   (track index >= 1); the list is the host profile's unlocked tracks,
+5. move to optrow 3 (LAPS), Left/Right until `laps` is the wanted count,
+6. `A` (Continue), wait for state `0x01`, and verify the `lobby-req` line:
+   `w3 = track A`, `w8 = track B`, top byte of `w7` = laps.
+
+Verified in hostR (user profile): `EA845000:C4BD58C9` 1 lap ->
+`lobby-req ... EA845000 ... 01000000 C4BD58C9 ...` at flip 4472.
+
+### Unlocked tracks in the lobby vs. open events (hostW/hostZ)
+
+A fresh profile seeded with events 0..3 gold (`BO3_COOP_LAB_GOLD=0,1,2,3`,
+see below) has events 0..3 gold and 4, 6, 8 open (no medal) -- events 4, 6
+and 8 are the next **Race** events (PrgData type field `f14 = 0`, same as
+event 0): event 4 on US/C2_V2 `C4E45000:C4BD58A3` (order 3), event 6 on
+US/C1_V2 `9F445000:C4BD587D` (order 4), event 8 on US/P1_V2 `0C445000:C4BDA5FA`
+(order 5). But the lobby Options page of that profile cycled only 3 USA
+tracks: `9F1D4000:C4BD587D` (US/C1_V1), `C4BD4000:C4BD58A3` (US/C2_V1),
+`EA5D4000:C4BD58C9` (US/C3_V1). Event 4's track `C4E45000` was **not
+offered**: opening an event and unlocking its track in the lobby are
+separate things.
+
+**The actual rule** (documented in `src/game/unlockall.c`, confirmed by
+the probe): the title keeps a 36-byte offered-tracks array at `0x44D0CC`
+(count `0x44D164`, tlist order) that `sub_0001C9D0` (called from the
+profile evaluation `sub_0001BE60` after `sub_0001C340`) rebuilds: a track
+is set when a race event on it is **open AND has a medal in the profile**
+(`profile + 0x386 + event > 0`), plus track 4 (US/C3_V1, Silver Lake
+Southbound) as the starter track. The lobby Options page's TRACK list is
+exactly those flags for the chosen region. That explains everything seen:
+
+- fresh profile: only tlist 4 -> Silver Lake Southbound (hostN);
+- fresh + gold 0,1,2,3: tlist 0 (C1_V1), 2 (C2_V1), 4 (C3_V1) (hostW);
+- fresh + gold 0,1,2,3,14: event 14 was seeded while **not open** (open
+  events are 4, 6, 8), so its track US/C2_V2 (tlist 3) was not added
+  (test6: list stayed C1_V1, C2_V1, C3_V1);
+- user profile: open events with a medal > 0 are 0, 1, 2, 3, 4, 8, 11,
+  12, 18, 20 -> tlist 0, 2, 3, 4, 5, 8, 9, 11 = the 8 USA tracks the
+  lobby offered.
+
+Probe log at lobby/GO now prints the offered tracks:
+
+```
+[COOP] flip N lobby: offered tracks count=4 indices=0,2,3,4
+```
+
+**Bridge prototype**: `BO3_COOP_LAB_TRACK=<tlist 0..35>` (host, lab only)
+puts that flag into `0x44D0CC` (and bumps `0x44D164`) whenever the title's
+evaluation has cleared it, in memory only (the same trick as unlockall.c,
+for one track). With seed 0,1,2,3 + `BO3_COOP_LAB_TRACK=3` the offered
+tracks became `0,2,3,4` and the host's Options page offered
+`C4E45000:C4BD58A3` at track index 3; the lobby request changed from
+`EA5D4000:C4BD58C9` to `C4E45000:C4BD58A3` (w7 `0x03000000`). For the real
+mod this should stop being an env flag: when the host picks the next
+campaign event the mod sets the manifest track's bit (or better, opens
+the track through the same evaluation path).
+
+### Two profile buffers (hostZ)
+
+At boot and at the main menu the open flags can be computed from another
+profile buffer (`0042F018` in these runs: 17 open events, every one with
+medal -1) than the one the game actually races with (`0044CB20`, the
+active profile). The probe's early `open race events` line can therefore
+show `4:-1` while the race profile already has event 4 gold. HostZ's
+`lobby:` dump shows the active profile 0044CB20:
+
+```
+medals(non -1)=0:3 1:3 2:3 3:3 4:3 8:3 9:3 11:3 12:3 18:3 20:3
+open=0:3 1:3 2:3 3:3 4:3 5:-1 6:-1 8:3 9:3 11:3 12:3 13:-1 14:-1 18:3 20:3 21:-1 22:-1
+```
+
+So in the user profile the open events **without** a medal are 5, 6, 13,
+14, 21 and 22 (6 on US/C1_V2 as a Race but on a track not in the lobby
+list; 21 on US/M1_V2, also not listed; 5/13 are Europe; 14 is type 3; 22
+is the GP1 marker). The probe now logs `flip N lobby: profile ...` when
+the lobby is entered and `flip N arm: profile ...` at the GO.
+
+### Lab seeding of career medals (`BO3_COOP_LAB_GOLD`)
+
+`BO3_COOP_LAB_GOLD=0,1,2,3` (lab only) stages those race events gold through
+the title's own pending + profile evaluation path once the profile is
+loaded, like winning them offline. The title reloads the profile when it
+enters the main menu, which resets the in-memory medals, so the probe seeds
+again until the seeds have stayed gold (this happens at flip ~20 and again
+at ~1405 after the reload in hostW/hostY runs). After seeding 0..3 the open
+events are `0:3 1:3 2:3 3:3 4:-1 6:-1 8:-1`.
+
+### Code entry typing in the lab (`td5_codekeys.py`)
+
+JOIN WITH CODE opens Takedawn Online's code entry: the page block at
+`0x55DF50` has its cursor at `0x55DF54` and count at `0x55DF56` (6 rows:
+code line, 4 letter-grid lines, DELETE), the current page at `0x557A70`.
+Up/Down move the list cursor (the title's own list), Left/Right move the
+grid column, A types. The title's own log line `code entry: cursor on line N`
+was seen only sporadically (e.g. once for four cursor moves in the guestU
+td5_drive run), so the log-driven typer lost track of the row. The probe
+now logs every change of those fields:
+
+```
+[COOP] flip N xl: page=0055DF50 cursor=R count=C
+```
+
+and `td5_codekeys.py` uses the last `xl:` line with `count=6` after the
+entry opened as the cursor row (falling back to the title's own line). With
+that, the guest types the code and joins the coded game.
+
+## World Tour event 0 and the campaign manifest
+
+With a fresh profile (`saves-fresh-ref`), the normal World Tour screens
+(`tools/coop/wt_probe.sh`, periodic frames) show:
+
+- Crash Nav > Select Region: `USA` (0/55 race medals, 0/73 overall).
+- Select Location: `SILVER LAKE` (NEW RACE EVENT).
+- Select Event: `SILVER LAKE`, highlighted `RACE`; `COMPACT GRAND PRIX`,
+  `ELIMINATOR` and `SPECIAL EVENT` are locked.
+- Select Car: `SELECT A COMPACT`, `COMPACT TYPE 1` (first car).
+- After choosing the car the track pair global (`0x463BD8/DC`) becomes
+  `EA5D4000:C4BD58C9` at flow `0x120` -- the same pair the online Quick Play
+  Single Race uses on `Silver Lake Southbound` (`US/C3_V1`), with 3 laps
+  by default. So the current online credit race is the same track and mode
+  as World Tour event 0. Its own lap count and exact class are assumed to be
+  3 laps and Compact (not yet confirmed by finishing a natural career race).
+
+`coop_campaign.txt` (repo root; `BO3_COOP_CAMPAIGN` overrides its path) lists
+campaign events, one per line:
+
+```
+<event index 0..72> <track key A hex> <track key B hex> <laps> <name>
+0 EA5D4000 C4BD58C9 3 Silver Lake Southbound - Race (World Tour event 0)
+```
+
+With `BO3_COOP_CREDIT=auto` and a non-empty manifest, a race credits the
+first manifest event whose track pair and lap count match the race that is
+starting at the GO. If no event matches, nothing is credited (this stops
+`auto` from crediting event 1 when the same Silver Lake race is played
+again). Without a manifest file the old "first open event below gold"
+fallback remains for lab use. The host sees the lap count in its lobby
+request (`s_last_laps`); the guest does not have a filled request block, so
+with laps 0 it matches by the track key pair alone (log: `laps unknown`).
+The manifest currently has only event 0.
+
+## Second credited event end to end (lab, event 14)
+
+Run `runs/coop/event-20261226-045804`
+(`EVENT=14 TRACK=C4E45000:C4BD58A3 LAPS=1 CAMPAIGN=tools/coop/lab_campaign_event14.txt
+bash tools/coop/credit_event_test.sh`, host and guest on the user profile
+`build/td3/saves-ref`):
+
+1. Host: coded CREATE GAME, `host_options.py` sets REGION USA, TRACK index 3
+   (`C4E45000:C4BD58A3`, US/C2_V2) and LAPS 1; `lobby-req` at flip 3231 shows
+   `track=C4E45000:C4BD58A3 laps=1 (w7=01000000)`.
+2. Guest boots, types the host's code with the fixed `td5_codekeys.py`
+   (`QUICKPLAY flow 808 -> 590`), joins the coded lobby and starts the race.
+3. GO: host matches manifest event 14 with `laps 1 (open=1 old medal=-1)`;
+   guest matches the same event with `laps unknown` (by track pair). The
+   probe's `arm:` line shows the active profile 0044CB20 with event 14 open
+   and no medal.
+4. Host forced 1st (FINISH place=1/2), guest forced 2nd (place=2/2); the
+   guest's racer array shows the host's car `0073A1D0 phase=3 place=1`, so
+   the OR rule credits the losing guest.
+5. Both: `credit: event 14 ... old medal=-1`, `staged event 14 gold`,
+   `eval done ... medals changed: 14:-1>3`, open count 17 -> 19, and both
+   reach `the save is written` (autosave). `credit_event_test.sh` prints
+   PASS.
+
+Gate variant (run `runs/coop/event-20261226-050910`,
+`SAVE_GUEST=build/coop/saves-fresh-ref EXPECT=host_only`, same manifest and
+track/laps): the host (user profile) is credited as above; the guest starts
+from the plain fresh profile where event 14 is locked, matches event 14 by
+track pair, sees the host's car win, and the gate refuses it:
+`credit: event 14, open at GO=0, old medal=-1 ... open count=1` then
+`credit: event 14 was NOT unlocked when the race started: the win is NOT
+credited (unlock gate)`; no evaluation, its profile is left untouched, and
+the test prints PASS (host only, guest unlock gate refused).
+
+This proves the multi-entry manifest, host-chosen track/laps through the
+real Options page, the guest joining a coded game, the OR credit on a
+different event index, and the per-player unlock gate live. Event 14 is a lab target (PrgData type field 3, not
+the Race type 0) because on the user profile it is the event that is open
+without a medal on a track the lobby offers. The open **Race** event 4
+(`C4E45000:C4BD58A3`, type 0) still needs its track unlocked in the lobby:
+seeding event 14 or 4's track does not happen through the ordinary event
+evaluation used by the lab seed (`BO3_COOP_LAB_GOLD=0,1,2,3,14` left the
+lobby TRACK list at C1_V1, C2_V1, C3_V1 while event 4 was open with -1),
+so the track-unlock rule is not simply "tracks of gold events" and the
+event -> online bridge must handle it. Also note the guest has no lap count
+in its lobby request: with two manifest events on one track pair the guest
+would take the first, so the manifest should keep one line per track pair
+until the guest can learn the lap count.
+
+## World Tour Race event 4 credited end to end (lab, run 054044)
+
+Run `runs/coop/event-20261226-054044`
+(`SAVE_HOST/SAVE_GUEST=build/coop/saves-fresh-ref HOST_GOLD=0,1,2,3
+GUEST_GOLD=0,1,2,3 LAB_TRACK=3 EVENT=4 TRACK=C4E45000:C4BD58A3 LAPS=3
+bash tools/coop/credit_event_test.sh`, main `coop_campaign.txt`):
+
+1. Host: fresh profile seeded 0..3 gold (events 4, 6, 8 open, no medal);
+   lab track 3 adds US/C2_V2 to the offered tracks (`indices=0,2,3,4`).
+   `host_options.py` sets REGION USA, TRACK index 3 (`C4E45000:C4BD58A3`)
+   and LAPS 3; `lobby-req` at flip 3225: `track=C4E45000:C4BD58A3 laps=3
+   (w7=03000000)` (it had been `EA5D4000:C4BD58C9` at flip 2835).
+   `host_options.py` now accepts the last `lobby-req` line when the title
+   already had the wanted settings (no new line is logged then).
+2. Guest: same fresh profile + seeds, joins with the host's code.
+3. GO: host `campaign event 4 'US/C2_V2 - Race (World Tour event 4)'
+   matched track C4E45000:C4BD58A3 laps 3 (open=1 old medal=-1)`; guest
+   `... matched track C4E45000:C4BD58A3 laps unknown` (by track pair).
+4. Host forced 1st (`FINISH place=1/2`, own car `0073A1D0`), guest forced
+   2nd (`FINISH place=2/2`, winner `racer slot 0 obj=0074A7C0 (local
+   place=2)` = the host's car in the guest's racer array).
+5. Both: `credit: event 4, open at GO=1, old medal=-1`, staged gold,
+   `eval done ... medals changed: 4:-1>3`, open count 7 -> 9, autosave
+   written. `credit_event_test.sh`: `PASS: event 4 credited as expected
+   (host: and guest)`.
+
+This is the first credited **Race** campaign event after event 0 (PrgData
+type 0, order 3, US/C2_V2, 3 laps) and the first with the host selecting a
+track the host profile had not unlocked in its career. The guest's
+`td4_stay.sh` printed its own `FAIL: race 1: the guest is not back in the
+lobby (flow 808)` because the test teardown stops the host right after
+both autosaves, so the guest cannot re-join; the credit test's PASS is
+based on the credit/autosave lines.
+
+## Credit journal and recovery (run journal-20261226-055959)
+
+An earned credit is now also written to a small append-only text journal
+before/after the title's profile evaluation:
+
+```
+ARM event=4 a=1 b=-1 c=0 flip=4188      a = open at GO, b = old medal (written at the GO)
+WIN event=4 a=0 b=2 c=0 flip=4488       a = winner racer slot, b = local place
+CREDIT event=4 a=-1 b=3 c=9 flip=4488   a = old medal, b = new medal, c = open count after
+REFUSED / GOLD event=E ...              gate refused / already gold, nothing staged
+```
+
+Path: `BO3_COOP_JOURNAL` when set, else `<RECOMP_SAVE_DIR>/coop_journal.txt`,
+else `coop_journal.txt` in the working directory. The lab scripts set it per
+copy inside the run folder (`<rundir>/coop_journal.txt`) so copies never
+share a journal and old runs do not leak into new ones.
+
+On every start the probe reads the journal (`CREDIT` records) and, once the
+profile is loaded (flip >= 20), checks each recorded event: if the loaded
+profile does not have gold there yet (the copy died or lost its connection
+before the title's autosave), it stages gold and runs the title's profile
+evaluation again. The title reloads the profile at the main menu, which
+replaces the in-memory medals, so the check simply runs again and re-applies
+it; once the profile on disk has the gold, the check does nothing.
+
+`bash tools/coop/journal_test.sh` verifies this end to end:
+
+1. Host and guest play event 4 (fresh profile + seeds 0,1,2,3 + lab track
+   3, coded game, 3 laps). Both credit event 4 (`-1 -> 3`, open 7 -> 9).
+2. The moment the guest's `credit: after evaluation` line appears the
+   guest's game process is killed (`kill -9`): its results Continue is never
+   pressed and there is no `the save is written` line in its log, so its
+   save directory (`build/td4/saves-guest`) still has no gold for event 4.
+   Its journal already holds `ARM`, `WIN` and `CREDIT event=4`
+   (`a=-1 b=3 c=9`). The host's journal shows the same records.
+3. A recovery copy starts from the guest's uncredited save directory with
+   the guest's journal. Log:
+
+```
+[COOP] journal '...guest/coop_journal.txt': 1 earned event(s) recorded; checking the profile
+[COOP] journal recover flip=20: event 4 earned in an earlier run is not gold in this profile (medal=-1); staging gold again
+[COOP] eval done: pending=-1/0/1 open=3 crash_open=1; medals changed: 4:-1>3
+[COOP] journal recover flip=20: event 4 now medal=3, open count=3
+[COOP] journal recover flip=1416: ... (again after the main menu's profile reload)
+```
+
+`PASS: the guest's event 4 credit was journaled before the kill and
+recovered from the journal on the uncredited save.`
+
+This covers the local half of "no loss on disconnect": credit earned but
+not yet autosaved is not lost. The cross-player half (an eligible player
+who left before their own finish gets the pending credit when they return)
+is still open: the pieces are the `ARM` record (durable eligibility
+snapshot: event + open at GO) and the Takedawn side channel used by the
+track vote (`xnet_hle_vote_send/title_ip/24 bytes`, `xnet_hle_vote_get`,
+`xnet_hle_vote_members`, hooked from the lobby frame `bo3_vote_lobby_frame`
+in online.c): the host can broadcast the events it has `CREDIT` records
+for (a 73-bit mask fits in 10 bytes), and a returning guest can apply a
+pending credit for each event its journal has `ARM open=1` for and whose
+profile is still below gold. The application path is the same as the
+recovery one (stage gold + title evaluation + `CREDIT` record).
+
+## Mapping all race events and tracks
+
+- `Data/PrgData.bin` has 32-byte records (starting around 0x2D8):
+  `+0x00` track key pair, `+0x08` event key pair (the same keys as the XBE
+  event table, GP round tables included), `+0x10` progression order,
+  `+0x14` type/group field (0, 1, 3 or 4 seen), `+0x18` flag (0/1).
+  The 90 records cover all 73 race events: 66 regular + 24 GP rounds across
+  7 Grand Prixes (GP indexes 9,22,36,53,70,71,72 with 3,3,3,3,4,4,4 rounds).
+  Event 0's record is at 0x2D8 with track `EA5D4000:C4BD58C9`, matching the
+  World Tour UI observation. `tools/eventmap.py [--order] [--tsv]` prints it.
+- `Tracks/tlist.bin` from 0x408 lists the 36 online tracks in order as key
+  pairs: 12 USA followed by 16 Europe and 8 Far East. Each pair is found at
+  0x3390 of its `Tracks/<region>/<code>/Gamedata.bgd`; `tools/trackmap.py
+  --events` prints the tlist index -> track folder -> World Tour event
+  indexes. Silver Lake Southbound is tlist index 4, `US/C3_V1`, pair
+  `EA5D4000:C4BD58C9`, events 0, 22 (GP1 round 1) and 28.
+- `Data/Globalus.bin` holds the 36 track names as UTF-16LE strings (uppercase
+  at 0x113e8.. and title case at 0x11a86.., in region/name order: Silver
+  Lake Southbound/Northbound, Waterfront, Downtown, Kings of the Road,
+  Mountain Parkway, Lakeside Getaway, then Europe, then Far East).
+- Not yet confirmed: the host Options page's TRACK cycling order against
+  tlist, and how many presses from a given current track reach a wanted one.
+  In hostJ (Quick Play, fresh profile), the concrete lobby request was
+  Silver Lake (tlist 4, `EA5D4000:C4BD58C9`) and the bottom line said
+  `Silver Lake Southbound`, but an Options page frame showed `TRACK Random`
+  while the TRACK row was highlighted. A blind Right/Left+A did not change
+  the lobby request; the menu remembers its cursor/screen state and needs a
+  state log (`0x55CBA0 + 0x13AC`, `+0x1284/+0x1286`, actions at `+0x12C0`)
+  before these presses can be automated reliably.
+
+## Probe and first credit prototype
+
+Files: `src/game/coop_probe.c`, `coop_probe.h`; wrappers in
+`recomp/recomp_manual.c`; flip hook in `main.c`.
+
+Environment:
+- `BO3_COOP_PROBE=1` enables `[COOP]` log lines: flow/module changes, result
+  key pairs, track pair, lobby request block, player phase/place, pending
+  profile result, profile evaluation medals diff.
+- `BO3_COOP_CREDIT=<0..72|auto>`: at the GO of an **online** race (stage
+  vtable `0x3A9E5C`) the probe snapshots the target event and whether it is
+  open (`0x44D01F[event]`) in the local profile; `auto` picks the first open
+  race event below gold there. At the local finish it looks for any car with
+  `phase 3, place 1` in the racer array `0x73A1A8` (not only the local car).
+  If there is no 1st place yet it retries for up to 720 flips as the racer
+  table changes. With a 1st place:
+  1. if the event was not open at GO, no credit (unlock gate),
+  2. if the existing medal at `profile + 0x386 + event` is already 3, no
+     change,
+  3. otherwise stages `0x380 = event`, `0x384 = 3`, `0x385 = 1` and calls
+     `sub_0001BE60` with the profile in EAX,
+  4. logs the before/after medal and open count.
+  A copy where the local player loses still credits when the winner's car is
+  in its racer array (verified: guest 2nd, winner is the host's car).
+- `BO3_COOP_FORCE_FINISH=<flips>` (lab only): N flips after the GO sets the
+  local car to phase 3 with place `BO3_COOP_FORCE_PLACE` (default 1).
+- At the GO (`phase 1 -> 2` in the online stage) the probe snapshots the
+  target event and whether it is open in the local profile. `auto` picks the
+  first open race event below gold there. At the local finish it scans the
+  racer array `0x73A1A8` for any car with `phase 3, place 1`; if none yet, it
+  retries for up to 720 flips as the racer table changes. Only a race with a
+  1st place credits, and only if the snapshot said the event was open.
+
+## Verified in the lab
+
+- 2026-12-25: online race between two LAN copies with the user's profile:
+  both entered the online stage (`0x3A9E5C`) with 2 racers, forced finish
+  logged `FINISH place=1/2`, the credit lookup ran and correctly refused
+  event 0 because the profile already had gold there.
+- The user's profile has 17 open race events, all with gold (at the moment
+  checked), so positive credit needs a fresh profile.
+- A fresh profile was created by the scripted first-boot flow and saved as
+  `build/coop/fresh-saves3` / reference `build/coop/saves-fresh-ref`.
+  (The first-boot sequence that works: Start -> A opens the name keyboard
+  with Done highlighted -> A -> Up + A chooses YES to save -> A -> A to pick
+  Profile 1 -> A.)
+- **Positive credit test with the OR rule passed, end to end (forced finishes,
+  fresh profile):**
+  - `bash tools/coop/credit_test.sh` (last run
+    `runs/coop/credit-20261226-023310`, with the manifest) prints PASS after
+    about 7-10 minutes. Host: `campaign event 0 ... matched track
+    EA5D4000:C4BD58C9 laps 3`; guest: `... matched track EA5D4000:C4BD58C9
+    laps unknown` (by track pair).
+  - Host: `FINISH: place=1/2`; winner `racer slot 0 obj=0073A1D0 (local place=1)`.
+  - Guest: `FINISH: place=2/2` (the guest lost); winner
+    `racer slot 0 obj=0074A7C0 (local place=2)` -- the host's car in the
+    guest's racer array. The guest still staged and credited event 0.
+  - Both log `race arm ... auto chose event 0 (open=1, old medal=-1) [snapshot
+    at GO]`, then `credit: event 0, open at GO=1, old medal=-1`, `staged
+    event 0 gold`, `credit: after evaluation: pending=-1 ... event medal -1
+    -> 3, open count=4`.
+  - Both copies reach `[STAY] the save is written: the autosave page's Continue`.
+  - Earlier saved profiles from the credit test had event 0's medal byte at
+    file offset `0xE80A` (profile + 0x386 with the profile data at file offset
+    `0xE484`) changed from `0xFF` to `0x03`; the current one-lap runs use the
+    same path (`build/td4/saves-host` and `saves-guest`).
+  - The test forces the finishes, so the RACE ITSELF is not a natural finish;
+    but the guest's OR-rule win came from the remote car's state in the racer
+    array, which is the real path a losing copy uses when the winner finishes.
+  - The unlock gate is exercised live in the event-14 gate run below: a
+    fresh-profile guest (event locked at GO) is refused, the user-profile
+    host is credited.
+
+## First-boot profile script
+
+`tools/coop/fresh_profile.sh` creates and saves a fresh Profile 1 with the
+real title screens: Start -> A opens the name keyboard with Done highlighted
+-> A -> Up + A selects YES in "Would you like to save your profile?" -> A ->
+A selects Profile 1 -> A past any follow-up. The saved data is
+`build/coop/fresh-saves3`; `build/coop/saves-fresh-ref` holds its UDATA/TDATA
+and is what `credit_test.sh` copies for the two copies.
+
+## Still open
+
+- Real finish without `BO3_COOP_FORCE_FINISH`: the automatic finish path
+  uses the same player phase 2 -> 3 observation and the same racer-array
+  scan, but a full real autopilot race has not finished on this PC (slow;
+  killed after ~15 minutes even with the lab 1-lap lobby request).
+- Disconnect-resilience: the local half is done (credit journal + recovery
+  at boot, `journal_test.sh` PASS). Still open: the cross-player pending
+  credit. The OR rule is evaluated when the local player finishes or when a
+  remote winner is seen; if a player never finishes (DNF/disconnect before
+  their finish) that copy never runs the check and needs the pending-credit
+  sync (planned on the track-vote side channel; see the journal section).
+- Both copies must be given the same target event (both use `auto` on the
+  fresh profile, which chooses event 0); host-chosen event sync is not
+  implemented yet.
+- Launch an online game with chosen career parameters (track/mode/laps/car
+  class) rather than Quick Play defaults.
+- Map event indexes to UI names/positions (GP rounds vs regular events).
+- A real in-game campaign UI (host picks event, guest joins, next event).
