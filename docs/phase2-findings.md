@@ -69,12 +69,18 @@ NTSC-U, 2026-12-25. All addresses are Xbox VAs; the current build is the
   probe and is not relied on.
 - The online flow reaches the lobby at flow `0x590`, stage module switch
   `0x18` -> `0x1E?` then `0x18` / `0x1C8` / `0x30`; results at `0x178`.
-- Autopilot in an online Single Race is very slow on this PC (not finished
-  after 15 minutes in the first run). Even with the host's Options page set
-  to LAPS 1 and two autopilot copies (hostI/guestI), the race (started 02:04,
-  guest log) had not finished by 02:10; the race clock at go+180 was already
-  12.0 s. A natural finish therefore remains unverified; quick lab iterations
-  still use the test-only forced finish (`BO3_COOP_FORCE_FINISH=<flips>`).
+- Autopilot in an online Single Race is slow on this PC (the simulation runs
+  about 3x slower than real time: 180 flips after the GO are 12 s of race
+  clock). A **natural finish is confirmed** (`tools/coop/natural_finish_test.sh`,
+  run `natural-20261226-210408`): event 4 (Downtown Northbound) at 1 lap, both
+  copies on the title's own AI, no forced finish: host
+  `FINISH: place=1/2 time=93.633 best=90.200 laps=1` (autopilot
+  `result place 1/2 time 93.633 s best lap 90.200 s laps 1`), guest
+  `FINISH: place=2/2 time=114.500 best=110.733 laps=1`; race started 21:10:11,
+  result 21:18:57 real (~8.7 minutes on this PC). Both copies credited event 4
+  (`-1 -> 3`, open 7 -> 9) through the OR rule and autosaved. No
+  `force finish (lab)` line in either log. Quick lab iterations still use the
+  test-only forced finish (`BO3_COOP_FORCE_FINISH=<flips>`).
 
 ## Host lobby Options page (pad navigation)
 
@@ -841,6 +847,21 @@ Checks:
   default 30-event manifest advanced on its own from event 4 (Downtown
   Northbound, 3 laps) to event 6 (Waterfront Eastbound, 3 laps) and both
   copies credited each event.`
+- `bash tools/coop/campaign_eu_test.sh` (fresh profile + `BO3_COOP_LAB_GOLD=0..23`
+  so the whole US region is staged gold through the title's evaluation, which
+  opens the first EU race event, default manifest) PASS
+  (`runs/coop/campaigneu-20261226-205336`): host campaign step
+  `host next event 24 'Winter City Eastbound - Race (World Tour event 24)'
+  -> lobby request track 1F1D4000:67E5FE5A laps 3 (offered track 12, w7
+  03000000 -> 03000000)`; GO host `campaign event 24 ... matched track
+  1F1D4000:67E5FE5A laps 3 (open=1 old medal=-1)`, guest `host-announced
+  campaign event 24 ...`; both credit event 24 (`-1 -> 3`, open 25 -> 27),
+  autosave. `PASS: with the US events gold the campaign advanced to EU event
+  24 (Winter City Eastbound, 3 laps) and both copies credited it.`
+- `bash tools/coop/natural_finish_test.sh` (`tools/coop/lab_campaign_1lap.txt`:
+  event 4 at 1 lap, both copies on `RECOMP_DEBUG=autopilot=1`, no
+  `BO3_COOP_FORCE_FINISH` / `BO3_COOP_FORCE_PLACE`, default auto credit) PASS
+  (`runs/coop/natural-20261226-210408`), see the natural-finish note above.
 - With the full manifest, a track pair can appear on several Race events
   (e.g. 10/21 Lakeside Getaway Northbound, 18 Kings Of The Road Westbound,
   19/23 Mountain Parkway Eastbound; also duplicated pairs in EU/Asia). The
@@ -990,20 +1011,23 @@ and is what `credit_test.sh` copies for the two copies.
 
 ## Still open
 
-- Real finish without `BO3_COOP_FORCE_FINISH`: the automatic finish path
-  uses the same player phase 2 -> 3 observation and the same racer-array
-  scan, but a full real autopilot race has not finished on this PC (slow;
-  killed after ~15 minutes even with the lab 1-lap lobby request).
+- The career events' own lap counts are not confirmed yet: the manifest
+  applies 3 laps for every Race event through the host's campaign step
+  (the online default; the lobby name/laps line matches the manifest).
+- A campaign manifest line can repeat a track pair across events (e.g.
+  Lakeside Getaway Northbound 10/21). With the host campaign step the host
+  keeps its chosen event and announces it to the guest; only when the host
+  picks the track by hand (`BO3_COOP_HOST_NEXT=0`) both sides fall back to
+  the first manifest line with the matching pair+laps.
 - Disconnect-resilience: both halves are in place in the probe: the credit
   journal + recovery at boot (`journal_test.sh`) and the cross-player pending
   credit on the Takedawn side channel (`pending_test.sh`): an eligible guest
   killed at the GO gets event 4 when it returns to the host's lobby. The
-  campaign state is still the journal's CREDIT set (no separate campaign
-  file / host-chosen next event yet).
-- Both copies must be given the same target event (both use `auto` on the
-  fresh profile, which chooses event 0); host-chosen event sync is not
-  implemented yet.
-- Launch an online game with chosen career parameters (track/mode/laps/car
-  class) rather than Quick Play defaults.
+  campaign progression itself is the loaded profile's medals plus the
+  journal's CREDIT set (the campaign step picks the first open, not-gold
+  manifest event every lobby).
+- Launch an online game with the career parameters beyond track, laps and
+  mode (car class, event type) and a real in-game campaign UI (host picks
+  event, guest joins, next event).
 - Map event indexes to UI names/positions (GP rounds vs regular events).
 - A real in-game campaign UI (host picks event, guest joins, next event).

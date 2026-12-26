@@ -133,6 +133,17 @@ with the same track pair or laps comes first); `bash tools/coop/event_pick_test.
 `bash tools/coop/campaign_full_test.sh` (~13 minutes) runs two races in one
 session with the default manifest (event 4 Downtown Northbound 3 laps, then
 event 6 Waterfront Eastbound 3 laps, both copies crediting both).
+`bash tools/coop/campaign_eu_test.sh` (~11 minutes) stages the US events gold
+(lab) so the campaign advances to EU event 24 Winter City Eastbound (3 laps)
+and both copies credit it.
+
+A **natural finish** (no forced-finish lab shortcut) is confirmed:
+`bash tools/coop/natural_finish_test.sh` (~13 minutes) runs event 4 at 1 lap
+with both copies on the title's own AI (`RECOMP_DEBUG=autopilot=1`); the host
+finishes 1st (`place=1/2 time=93.633 laps=1`), the guest 2nd
+(`place=2/2 time=114.500`), both credit event 4 through the OR rule and
+autosave. The simulation runs about 3x slower than real time on this PC, so
+a 1-lap race takes ~8-9 minutes of real time.
 
 `bash tools/coop/ticker_test.sh` (~8 minutes) checks the campaign ticker in
 the lobby: the title's own status line gets the chosen event appended when
