@@ -98,6 +98,16 @@ two races in one session (stay mode) on
 was credited (`PASS: one session advanced on its own from event 4 (2 laps)
 to event 6 (1 lap) and both copies credited each event.`).
 
+The host also announces the event it chose on the side channel (`d[3]=1`,
+event index + laps), so the guest takes that event directly instead of
+matching the manifest by track pair. `bash tools/coop/event_sync_test.sh`
+(~10 minutes) checks it with the ambiguous lab manifest
+`tools/coop/lab_campaign_samepair.txt` (decoy event 14 at 1 lap listed
+before event 4 at 2 laps on the same track pair): the guest credits the
+host-announced event 4, the decoy stays untouched (`PASS: the guest took
+the host-announced event 4 (2 laps) despite the decoy event 14 sharing its
+track pair; both copies credited event 4.`).
+
 `bash tools/coop/pending_test.sh` (~15 minutes) checks the cross-player
 pending credit: the guest is killed at the GO of the event-4 race (only
 `ARM event=4 a=1` in its journal), the host credits event 4 alone, and when

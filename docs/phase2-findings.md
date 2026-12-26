@@ -581,9 +581,11 @@ fresh profile + seeds 0,1,2,3, no `host_options.py`, no
 `BO3_COOP_LAB_TRACK`. The host applies event 4 with 2 laps itself; the guest
 joins with the code; GO: host `campaign event 4 ... matched track
 C4E45000:C4BD58A3 laps 2 (open=1 old medal=-1)` (the 2 laps come from the
-mod's `w7` write via `s_last_laps`), guest `... matched track
-C4E45000:C4BD58A3 laps unknown`; host 1st, guest 2nd (host car `0074A7C0`),
-both `medals changed: 4:-1>3`, open 7 -> 9, both autosave. `PASS: the host's
+mod's `w7` write via `s_last_laps`), guest `host-announced campaign event
+4 ... matched track C4E45000:C4BD58A3 laps 2 (open=1 old medal=-1)` (the
+host announces the event on the side channel; before that existed the guest
+line read `laps unknown`); host 1st, guest 2nd (host car `0074A7C0`), both
+`medals changed: 4:-1>3`, open 7 -> 9, both autosave. `PASS: the host's
 campaign step put event 4 (C4E45000:C4BD58A3, 2 laps) into the lobby itself;
 both copies credited it.`
 
@@ -602,7 +604,10 @@ event 6 1 lap), `RACES=2` stay mode, `BO3_COOP_HOST_NEXT=1` on both copies:
 1. Lobby 1: `campaign flip=2904: host next event 4 ... -> lobby request
    track C4E45000:C4BD58A3 laps 2 (offered track 3, w7 03000000 ->
    02000000)`. Race 1 GO: host `campaign event 4 ... matched track
-   C4E45000:C4BD58A3 laps 2`, guest `... laps unknown`; host 1st (own car
+   C4E45000:C4BD58A3 laps 2`, guest `host-announced campaign event 4 ...
+   matched track C4E45000:C4BD58A3 laps 2` (the run that first passed this
+   test predates the announcement and logged `laps unknown` on the guest;
+   the script now expects the host-announced line); host 1st (own car
    `0073A1D0`), guest 2nd (host car `0074A7C0` at that point); both
    `eval done ... medals changed: 4:-1>3`, open 7 -> 9, both autosave.
 2. Stay flow takes both copies back to a re-made coded game (`[STAY] in the
@@ -612,15 +617,55 @@ event 6 1 lap), `RACES=2` stay mode, `BO3_COOP_HOST_NEXT=1` on both copies:
    Tour event 6)' -> lobby request track 9F445000:C4BD587D laps 1 (offered
    track 1, w7 02000000 -> 01000000)`.
 4. Race 2 GO: host `campaign event 6 ... matched track 9F445000:C4BD587D
-   laps 1 (open=1 old medal=-1)`, guest `... laps unknown`; host 1st, guest
-   2nd (winner `0074A7C0`); both `medals changed: 6:-1>3`, open 9 -> 10,
-   both autosave a second time. `PASS: one session advanced on its own from
+   laps 1 (open=1 old medal=-1)`, guest `host-announced campaign event 6 ...
+   matched track 9F445000:C4BD587D laps 1`; host 1st, guest 2nd (winner
+   `0074A7C0`); both `medals changed: 6:-1>3`, open 9 -> 10, both autosave
+   a second time. `PASS: one session advanced on its own from
    event 4 (2 laps) to event 6 (1 lap) and both copies credited each event.`
 
 The first attempt (`campaign2-20261226-170442`) failed before the race: the
 guest's car-select `a:400` press from `td4_stay.sh` was not taken and the
 guest never printed its lobby line; the identical rerun worked, so that is
 lab-script flakiness, not the campaign step.
+
+## Host campaign event announcement (run eventsync-20261226-173133)
+
+The side channel carries two packet kinds, told apart by `d[3]`:
+
+- `d[3] = 0`: the host's credit mask (pending credit, previous section);
+- `d[3] = 1`: the host's campaign event for this lobby: `d[4]` = event
+  index 0..72, `d[5]` = laps 1..9. It comes from the event the host
+  campaign step applied (`s_camp_last_ev`); the host repeats it every 20
+  flips in the lobby alongside the mask. Host log: `credit sync flip=4560:
+  host announcing campaign event 4 (2 lap(s)) to 1 member(s)`.
+
+The guest's side callback stores it (`credit sync: host 82D6400A announced
+campaign event 4 (2 lap(s)) for this lobby`) and forgets it when it enters a
+new lobby (flow `0x590` transition). At the GO, with `BO3_COOP_CREDIT=auto`
+and a manifest, the guest first checks the announcement: if it is a
+manifest event whose track pair equals the race's track key pair, that event
+and the announced laps are used directly (`race arm flip=4042:
+host-announced campaign event 4 'US/C2_V2 - Race (World Tour event 4)'
+matched track C4E45000:C4BD58A3 laps 2 (open=1 old medal=-1)`); otherwise it
+falls back to the manifest track-pair match as before (the `laps unknown`
+path, e.g. a host that picked the track via the Options page in the lab).
+The campaign tests now expect this line on the guest.
+
+`bash tools/coop/event_sync_test.sh` with
+`tools/coop/lab_campaign_samepair.txt` (decoy event 14 at 1 lap listed
+before event 4 at 2 laps on the same track pair `C4E45000:C4BD58A3`): the
+host campaign step skips the decoy (event 14 is not open in the seeded
+profile) and picks event 4; the host's manifest pick at GO skips the decoy
+because of its 1 lap; the guest takes the announced event 4 (2 laps)
+instead of the first manifest line with the pair (which would be event 14,
+locked -> unlock gate refusal). Both credit event 4 (`-1 -> 3`, open
+7 -> 9) and autosave; no `medals changed: 14`. `PASS: the guest took the
+host-announced event 4 (2 laps) despite the decoy event 14 sharing its
+track pair; both copies credited event 4.`
+
+Caveat: the announcement is only sent when the host uses the campaign step
+(`BO3_COOP_HOST_NEXT=1`); a host that picks the track by hand still leaves
+the guest matching by track pair only.
 
 ## Mapping all race events and tracks
 
