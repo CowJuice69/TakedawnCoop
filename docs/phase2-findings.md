@@ -775,11 +775,40 @@ frame's bottom line reads `...own Northbound - 1 Lap - No series lock` /
 frame `host/burst-tk/fb_flip_05499.png`): `PASS: both lobbies show the
 campaign event in the ticker ('... - COOP E14 1L').`
 
-## Campaign manifest: four Race events with confirmed track names
+## Campaign manifest: all 30 Race events with their track names
 
-Track names were read from the title's own lobby bottom line (frame capture
-of a host whose campaign step applied the event; helper
-`tools/coop/trackname_probe.sh <event> <trackA> <trackB>`):
+Track names come from two places, both matching: the title's own lobby
+bottom line (frame capture of a host whose campaign step applied the event;
+helper `tools/coop/trackname_probe.sh <event> <trackA> <trackB>`) and the
+title's track table in memory. The probe's development log dumps all 36
+entries once (`cp_dump_tracknames`): key pairs at `0x39EBC0` (8 bytes each),
+upper-case names as string numbers at `0x39ECE0` (4 bytes each), string n =
+`*(*(*(0x4D532C) + 0xC) + 4n)` as UTF-16 (the same tables `vote.c` reads).
+Note the title's string-table pointer is at `0x8018xxxx` (high guest
+addresses), so the probe's `ok_ptr` (< 0x08000000) cannot be used on it.
+
+| tlist | pair | name | tlist | pair | name |
+|---|---|---|---|---|---|
+| 0 | `9F1D4000:C4BD587D` | Waterfront Westbound | 18 | `8FFD4000:67E5FECC` | Vineyard Northbound |
+| 1 | `9F445000:C4BD587D` | Waterfront Eastbound | 19 | `90245000:67E5FECC` | Vineyard Southbound |
+| 2 | `C4BD4000:C4BD58A3` | Downtown Southbound | 20 | `E91D4000:67E639F4` | Frozen Peak Northbound |
+| 3 | `C4E45000:C4BD58A3` | Downtown Northbound | 21 | `E9445000:67E639F4` | Frozen Peak Southbound |
+| 4 | `EA5D4000:C4BD58C9` | Silver Lake Southbound | 22 | `0EBD4000:67E63A1B` | Coastal Dream Northbound |
+| 5 | `EA845000:C4BD58C9` | Silver Lake Northbound | 23 | `0EE45000:67E63A1B` | Coastal Dream Southbound |
+| 6 | `691D4000:C4BD9418` | Lakeside Getaway Southbound | 24 | `8C1D4000:67E64BD6` | Alpine Expressway Westbound |
+| 7 | `69445000:C4BD9418` | Lakeside Getaway Northbound | 25 | `8C445000:67E64BD6` | Alpine Expressway Eastbound |
+| 8 | `0C1D4000:C4BDA5FA` | Kings Of The Road Westbound | 26 | `B1BD4000:67E64BFC` | Continental Run Eastbound |
+| 9 | `0C445000:C4BDA5FA` | Kings Of The Road Eastbound | 27 | `B1E45000:67E64BFC` | Continental Run Westbound |
+| 10 | `31BD4000:C4BDA620` | Mountain Parkway Eastbound | 28 | `9F1D4000:505305F5` | Golden City Southbound |
+| 11 | `31E45000:C4BDA620` | Mountain Parkway Westbound | 29 | `9F445000:505305F5` | Golden City Northbound |
+| 12 | `1F1D4000:67E5FE5A` | Winter City Eastbound | 30 | `C4BD4000:5053061B` | Dockside Northbound |
+| 13 | `1F445000:67E5FE5A` | Winter City Northbound | 31 | `C4E45000:5053061B` | Dockside Southbound |
+| 14 | `44BD4000:67E5FE80` | Alpine Northbound | 32 | `EA5D4000:50530641` | Island Paradise Northbound |
+| 15 | `44E45000:67E5FE80` | Alpine Southbound | 33 | `EA845000:50530641` | Island Paradise Southbound |
+| 16 | `6A5D4000:67E5FEA6` | Riviera Northbound | 34 | `691D4000:50534190` | Tropical Drive Eastbound |
+| 17 | `6A845000:67E5FEA6` | Riviera Southbound | 35 | `69445000:50534190` | Tropical Drive Westbound |
+
+Earlier four-event table (lobby-bottom-line frames):
 
 | event | order | track pair | tlist | lobby name | frame |
 |---|---|---|---|---|---|
@@ -788,11 +817,38 @@ of a host whose campaign step applied the event; helper
 | 6 | 4 | `9F445000:C4BD587D` | 1 | Waterfront Eastbound | name-6-20261226-184905 |
 | 8 | 5 | `0C445000:C4BDA5FA` | 9 | Kings Of The Road Eastbound | name-8-20261226-185220 |
 
-`coop_campaign.txt` now lists these four Race events (`f14 = 0`) in
-progression order, 3 laps each (the online default; the career events' own
-lap counts are not confirmed). Fresh profile + gold 0..3 opens events 4, 6
-and 8; the host campaign step takes the first manifest event that is open
-and not gold, so a career naturally walks through the list.
+`coop_campaign.txt` now lists all 30 World Tour Race events (`f14 = 0`) in
+progression order (US 0..23, EU 24..57, Asia 58..72), 3 laps each (the
+online default; the career events' own lap counts are not confirmed). Fresh
+profile + gold 0..3 opens events 4, 6 and 8; the host campaign step takes
+the first manifest event that is open and not gold, so a career naturally
+walks through the list.
+
+Checks:
+- `runs/td4/hostTN3/log.txt`: the track-name dump (36 lines, flip 10).
+- `runs/td4/hostFull/log.txt`: host with the fresh reference profile +
+  `BO3_COOP_LAB_GOLD=0,1,2,3` and the default manifest:
+  `campaign manifest 'coop_campaign.txt': 30 event(s)`,
+  `campaign flip=2826: host next event 4 'Downtown Northbound - Race (World
+  Tour event 4)' -> lobby request track C4E45000:C4BD58A3 laps 3`, ticker
+  `... - COOP E4 3L`.
+- `bash tools/coop/campaign_full_test.sh` (two races, stay mode, default
+  manifest) PASS (`runs/coop/campaignfull-20261226-194328`): race 1 host
+  campaign step event 4 `Downtown Northbound`, 3 laps, both copies credit
+  event 4 (`-1 -> 3`, open 7 -> 9); after the stay flow re-makes the game,
+  race 2 host campaign step event 6 `Waterfront Eastbound`, 3 laps, both
+  copies credit event 6 (`-1 -> 3`, open 10), both autosave twice. `PASS: the
+  default 30-event manifest advanced on its own from event 4 (Downtown
+  Northbound, 3 laps) to event 6 (Waterfront Eastbound, 3 laps) and both
+  copies credited each event.`
+- With the full manifest, a track pair can appear on several Race events
+  (e.g. 10/21 Lakeside Getaway Northbound, 18 Kings Of The Road Westbound,
+  19/23 Mountain Parkway Eastbound; also duplicated pairs in EU/Asia). The
+  host's campaign step keeps its chosen event (`s_camp_last_ev`) so it
+  credits the right one; the guest learns the event from the host's
+  announcement. Only a host that picks the track by hand with
+  `BO3_COOP_HOST_NEXT=0` falls back to the first manifest line with the
+  matching pair+laps on both sides.
 
 ### The host keeps its campaign-step event (run pick-20261226-185643)
 

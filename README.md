@@ -119,15 +119,20 @@ configuration: with no probe/credit/host-next flags the host chooses event
 (`PASS: with no mod env flags the host chose event 14 itself, the guest
 took the announcement and both credited it (-1 -> 3).`).
 
-The campaign manifest (`coop_campaign.txt`) lists four Race events in
-progression order: 0 Silver Lake Southbound (`EA5D4000:C4BD58C9`), 4 Downtown
-Northbound (`C4E45000:C4BD58A3`), 6 Waterfront Eastbound
-(`9F445000:C4BD587D`) and 8 Kings Of The Road Eastbound (`0C445000:C4BDA5FA`),
-3 laps each; the track names were read from the title's lobby bottom line
-(`tools/coop/trackname_probe.sh`). At the GO the host keeps the event its
-campaign step applied (even when a manifest line with the same track pair or
-laps comes first); `bash tools/coop/event_pick_test.sh` (~9 minutes) checks
-that with a decoy (`lab_campaign_dup.txt`).
+The campaign manifest (`coop_campaign.txt`) lists all 30 World Tour Race
+events in progression order (US 0..23, EU 24..57, Asia 58..72), 3 laps each:
+e.g. 0 Silver Lake Southbound (`EA5D4000:C4BD58C9`), 4 Downtown Northbound
+(`C4E45000:C4BD58A3`), 6 Waterfront Eastbound (`9F445000:C4BD587D`), 8 Kings
+Of The Road Eastbound (`0C445000:C4BDA5FA`), 10 Lakeside Getaway Northbound
+(`69445000:C4BD9418`). The names match the title's lobby bottom line
+(`tools/coop/trackname_probe.sh`) and its track-name table, which the probe's
+development log dumps for all 36 tracks (`trackname <tlist>:`). At the GO the
+host keeps the event its campaign step applied (even when a manifest line
+with the same track pair or laps comes first); `bash tools/coop/event_pick_test.sh`
+(~9 minutes) checks that with a decoy (`lab_campaign_dup.txt`), and
+`bash tools/coop/campaign_full_test.sh` (~13 minutes) runs two races in one
+session with the default manifest (event 4 Downtown Northbound 3 laps, then
+event 6 Waterfront Eastbound 3 laps, both copies crediting both).
 
 `bash tools/coop/ticker_test.sh` (~8 minutes) checks the campaign ticker in
 the lobby: the title's own status line gets the chosen event appended when
@@ -161,12 +166,12 @@ bash tools/coop/credit_test.sh
 It takes about 7-10 minutes and prints PASS with the `[COOP]` credit lines.
 Logs are left under `runs/coop/credit-<timestamp>/` (host/log.txt,
 guest/log.txt). The test uses `build/coop/saves-fresh-ref` (fresh Profile 1)
-and the repo-root `coop_campaign.txt` manifest (event 0 and event 4 for now).
+and the repo-root `coop_campaign.txt` manifest (all 30 Race events).
 
 For debugging, the interesting lines are:
 
 ```
-[COOP] campaign manifest 'coop_campaign.txt': 2 event(s)
+[COOP] campaign manifest 'coop_campaign.txt': 30 event(s)
 [COOP] race arm flip=...: campaign event 0 'Silver Lake Southbound - Race (World Tour event 0)' matched track EA5D4000:C4BD58C9 laps 3 ... [snapshot at GO]   (host)
 [COOP] race arm flip=...: campaign event 0 '...' matched track EA5D4000:C4BD58C9 laps unknown [snapshot at GO]   (guest)
 [COOP] racers go+180 ... car=... phase=2 place=... (host and guest cars)
