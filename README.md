@@ -119,6 +119,16 @@ configuration: with no probe/credit/host-next flags the host chooses event
 (`PASS: with no mod env flags the host chose event 14 itself, the guest
 took the announcement and both credited it (-1 -> 3).`).
 
+The campaign manifest (`coop_campaign.txt`) lists four Race events in
+progression order: 0 Silver Lake Southbound (`EA5D4000:C4BD58C9`), 4 Downtown
+Northbound (`C4E45000:C4BD58A3`), 6 Waterfront Eastbound
+(`9F445000:C4BD587D`) and 8 Kings Of The Road Eastbound (`0C445000:C4BDA5FA`),
+3 laps each; the track names were read from the title's lobby bottom line
+(`tools/coop/trackname_probe.sh`). At the GO the host keeps the event its
+campaign step applied (even when a manifest line with the same track pair or
+laps comes first); `bash tools/coop/event_pick_test.sh` (~9 minutes) checks
+that with a decoy (`lab_campaign_dup.txt`).
+
 `bash tools/coop/ticker_test.sh` (~8 minutes) checks the campaign ticker in
 the lobby: the title's own status line gets the chosen event appended when
 it fits (`CODE ... - HOST: PRESS START WHEN READY - COOP E14 1L` on the

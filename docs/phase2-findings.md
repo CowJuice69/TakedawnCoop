@@ -775,6 +775,51 @@ frame's bottom line reads `...own Northbound - 1 Lap - No series lock` /
 frame `host/burst-tk/fb_flip_05499.png`): `PASS: both lobbies show the
 campaign event in the ticker ('... - COOP E14 1L').`
 
+## Campaign manifest: four Race events with confirmed track names
+
+Track names were read from the title's own lobby bottom line (frame capture
+of a host whose campaign step applied the event; helper
+`tools/coop/trackname_probe.sh <event> <trackA> <trackB>`):
+
+| event | order | track pair | tlist | lobby name | frame |
+|---|---|---|---|---|---|
+| 0 | 0 | `EA5D4000:C4BD58C9` | 4 | Silver Lake Southbound | hostN (earlier) |
+| 4 | 3 | `C4E45000:C4BD58A3` | 3 | Downtown Northbound | ticker-20261226-184011 |
+| 6 | 4 | `9F445000:C4BD587D` | 1 | Waterfront Eastbound | name-6-20261226-184905 |
+| 8 | 5 | `0C445000:C4BDA5FA` | 9 | Kings Of The Road Eastbound | name-8-20261226-185220 |
+
+`coop_campaign.txt` now lists these four Race events (`f14 = 0`) in
+progression order, 3 laps each (the online default; the career events' own
+lap counts are not confirmed). Fresh profile + gold 0..3 opens events 4, 6
+and 8; the host campaign step takes the first manifest event that is open
+and not gold, so a career naturally walks through the list.
+
+### The host keeps its campaign-step event (run pick-20261226-185643)
+
+At the GO the host now first checks the event its campaign step applied for
+this lobby (`s_camp_last_ev`): if that event is a manifest event whose track
+pair equals the race's track pair and its laps equal the race's lobby lap
+count (when known), the host takes that event directly (same log line as
+before: `race arm ... campaign event 4 ... matched track ... laps 2 (open=1
+old medal=-1)`); the guest still takes the host's announcement. Only when
+there is no such chosen event (host picked the track by hand with
+`BO3_COOP_HOST_NEXT=0`) does the host fall back to the first manifest line
+matching track pair and laps. This makes manifests with several events on
+the same track pair (or the same pair and laps) safe.
+
+`bash tools/coop/event_pick_test.sh` with
+`tools/coop/lab_campaign_dup.txt` (decoy event 14 at 2 laps listed BEFORE
+event 4 at 2 laps on `C4E45000:C4BD58A3`): the campaign step skips the
+locked decoy and picks event 4 (`campaign flip=2880: host next event 4 ...
+laps 2`); GO: host `campaign event 4 'US/C2_V2 - Race (World Tour event
+4)' matched track C4E45000:C4BD58A3 laps 2`, guest `host-announced campaign
+event 4 ...`; both credit event 4 (`-1 -> 3`, open 7 -> 9), autosave; no
+`medals changed: 14`. `PASS: the host kept its campaign-step event 4
+(2 laps) over the same-pair, same-laps decoy event 14; both copies credited
+event 4.` (Without the chosen-event preference the host's manifest pick
+would have taken event 14, which is locked in the seeded profile, and
+credited nothing.)
+
 ## Mapping all race events and tracks
 
 - `Data/PrgData.bin` has 32-byte records (starting around 0x2D8):
