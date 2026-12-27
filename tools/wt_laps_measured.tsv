@@ -10,9 +10,12 @@
 # LAPLOG total. The class is the car class folder the car select loaded
 # (pveh/<CLASS>/CARn.bgv). The track pair and racer count (6 for a Race, 2
 # for a Face-Off) logged at the GO were checked against the manifest by
-# tools/coop/wt_laps_run.sh; the same-track Face-Off pairs (10/21, 19/23)
-# differ by car class (COMP vs MSCL): with every other event gold, the only
-# non-gold event is the row the Select Event cursor highlights.
+# tools/coop/wt_laps_run.sh; same-track pairs differ either by racer count
+# (Race vs Face-Off) or by car class (10 COMP vs 21 MSCL at Lakeside Getaway
+# Northbound; 19/23 MSCL at Mountain Parkway Eastbound): with every other
+# event gold, the only non-gold event is the row the Select Event cursor
+# highlights. Batches: coop_wtlaps_us.log (USA), coop_wtlaps_eu.log (EU),
+# coop_wtlaps_as.log (Far East). All 30 in-scope events are listed here.
 0	2	EA5D4000:C4BD58C9	Race	COMP	wtlaps-e0, HUD LAP 1/2 + LAPLOG
 4	2	C4E45000:C4BD58A3	Race	COMP	wtlaps-e4, HUD LAP 1/2 + LAPLOG
 6	1	9F445000:C4BD587D	Face-Off	COMP	wtlaps-e6, map right x3 -> Waterfront FACE-OFF
@@ -24,3 +27,22 @@
 19	1	31BD4000:C4BDA620	Face-Off	MSCL	wtlaps-e19
 21	1	69445000:C4BD9418	Face-Off	MSCL	wtlaps-e21
 23	1	31BD4000:C4BDA620	Face-Off	MSCL	wtlaps-e23
+24	3	1F1D4000:67E5FE5A	Race	CUPE	wtlaps-e24
+27	2	44E45000:67E5FE80	Race	CUPE	wtlaps-e27
+29	1	8C1D4000:67E64BD6	Race	CUPE	wtlaps-e29
+33	2	8FFD4000:67E5FECC	Face-Off	CUPE	wtlaps-e33
+34	1	E91D4000:67E639F4	Face-Off	CUPE	wtlaps-e34
+37	1	B1E45000:67E64BFC	Face-Off	CUPE	wtlaps-e37
+40	2	0EBD4000:67E63A1B	Race	SPRT	wtlaps-e40
+44	1	B1BD4000:67E64BFC	Race	SPRT	wtlaps-e44
+46	2	44E45000:67E5FE80	Face-Off	SPRT	wtlaps-e46
+50	1	B1E45000:67E64BFC	Race	SPRT	wtlaps-e50
+52	1	B1BD4000:67E64BFC	Face-Off	SPRT	wtlaps-e52
+54	1	E9445000:67E639F4	Face-Off	SPRT	wtlaps-e54
+58	3	EA5D4000:50530641	Race	SUPR	wtlaps-e58
+59	3	9F1D4000:505305F5	Race	SUPR	wtlaps-e59
+61	2	EA5D4000:50530641	Face-Off	SUPR	wtlaps-e61
+62	2	C4BD4000:5053061B	Face-Off	SUPR	wtlaps-e62
+64	1	69445000:50534190	Race	SUPR	wtlaps-e64
+65	1	691D4000:50534190	Race	SUPR	wtlaps-e65
+67	3	9F445000:505305F5	Face-Off	SUPR	wtlaps-e67

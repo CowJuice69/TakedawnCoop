@@ -964,27 +964,66 @@ for a Face-Off) against the manifest. `tools/wt_laps_measured.tsv` holds
 the results; `tools/laps.py`/`tools/manifest_gen.py` use them in
 `coop_campaign.txt`.
 
-Measured so far (USA, all checked OK; class is the car class folder the car
-select loaded):
+The Select Region screen (after the first A) lists USA / EUROPE / FAR EAST
+and starts on USA (the "NEW" tag sits on USA even when the only event
+without a medal is in another region). Down once selects EUROPE (its counter
+showed 29/70 race medals, 72/73 overall), twice selects FAR EAST (17/48).
+The region maps (frame dumps `runs/coop/navx-eu24r9`, `navx-as58r6`) open on
+the first badge of the region's path and move with Right:
+- Europe: 0 Winter City, 1 Frozen Peak, 2 Alpine, 3 Continental Run,
+  4 Alpine Expressway, 5 Riviera, 6 Coastal Dream, 7 Vineyard (end).
+- Far East: 0 Island Paradise, 1 Tropical Drive, 2 Golden City, 3 Dockside
+  (end).
 
-| event | kind | track | class | laps | Gamedata |
-|---|---|---|---|---|---|
-| 0 | Race | Silver Lake Southbound | COMP | 2 | 3 |
-| 4 | Race | Downtown Northbound | COMP | 2 | 3 |
-| 6 | Face-Off | Waterfront Eastbound | COMP | 1 | 3 |
-| 8 | Face-Off | Kings Of The Road Eastbound | COMP | 1 | 1 |
-| 10 | Face-Off | Lakeside Getaway Northbound | COMP | 1 | 2 |
-| 11 | Race | Downtown Southbound | MSCL | 3 | 3 |
-| 16 | Race | Lakeside Getaway Southbound | MSCL | 1 | 2 |
-| 18 | Race | Kings Of The Road Westbound | MSCL | 1 | 1 |
-| 19 | Face-Off | Mountain Parkway Eastbound | MSCL | 1 | 1 |
-| 21 | Face-Off | Lakeside Getaway Northbound | MSCL | 1 | 2 |
-| 23 | Face-Off | Mountain Parkway Eastbound | MSCL | 1 | 1 |
+Measured (all checked OK by `wt_laps_run.sh`: track pair and racer count;
+class is the car class folder the car select loaded):
 
-Notes: same-track Face-Off pairs differ by class (10 COMP vs 21 MSCL at
+| event | region | kind | track | class | laps | Gamedata |
+|---|---|---|---|---|---|---|
+| 0 | US | Race | Silver Lake Southbound | COMP | 2 | 3 |
+| 4 | US | Race | Downtown Northbound | COMP | 2 | 3 |
+| 6 | US | Face-Off | Waterfront Eastbound | COMP | 1 | 3 |
+| 8 | US | Face-Off | Kings Of The Road Eastbound | COMP | 1 | 1 |
+| 10 | US | Face-Off | Lakeside Getaway Northbound | COMP | 1 | 2 |
+| 11 | US | Race | Downtown Southbound | MSCL | 3 | 3 |
+| 16 | US | Race | Lakeside Getaway Southbound | MSCL | 1 | 2 |
+| 18 | US | Race | Kings Of The Road Westbound | MSCL | 1 | 1 |
+| 19 | US | Face-Off | Mountain Parkway Eastbound | MSCL | 1 | 1 |
+| 21 | US | Face-Off | Lakeside Getaway Northbound | MSCL | 1 | 2 |
+| 23 | US | Face-Off | Mountain Parkway Eastbound | MSCL | 1 | 1 |
+| 24 | EU | Race | Winter City Eastbound | CUPE | 3 | 3 |
+| 27 | EU | Race | Alpine Southbound | CUPE | 2 | 2 |
+| 29 | EU | Race | Alpine Expressway Westbound | CUPE | 1 | 1 |
+| 33 | EU | Face-Off | Vineyard Northbound | CUPE | 2 | 3 |
+| 34 | EU | Face-Off | Frozen Peak Northbound | CUPE | 1 | 2 |
+| 37 | EU | Face-Off | Continental Run Westbound | CUPE | 1 | 1 |
+| 40 | EU | Race | Coastal Dream Northbound | SPRT | 2 | 2 |
+| 44 | EU | Race | Continental Run Eastbound | SPRT | 1 | 1 |
+| 46 | EU | Face-Off | Alpine Southbound | SPRT | 2 | 2 |
+| 50 | EU | Race | Continental Run Westbound | SPRT | 1 | 1 |
+| 52 | EU | Face-Off | Continental Run Eastbound | SPRT | 1 | 1 |
+| 54 | EU | Face-Off | Frozen Peak Southbound | SPRT | 1 | 2 |
+| 58 | AS | Race | Island Paradise Northbound | SUPR | 3 | 3 |
+| 59 | AS | Race | Golden City Southbound | SUPR | 3 | 3 |
+| 61 | AS | Face-Off | Island Paradise Northbound | SUPR | 2 | 3 |
+| 62 | AS | Face-Off | Dockside Northbound | SUPR | 2 | 3 |
+| 64 | AS | Race | Tropical Drive Westbound | SUPR | 1 | 2 |
+| 65 | AS | Race | Tropical Drive Eastbound | SUPR | 1 | 2 |
+| 67 | AS | Face-Off | Golden City Northbound | SUPR | 3 | 3 |
+
+All 30 in-scope events are measured (30/30 in `tools/wt_laps_measured.tsv`,
+`py -3 tools/laps.py --check takedawn/coop_campaign.txt` reports 0
+mismatches and 30 measured lap counts). Notes: same-track pairs differ by
+racer count (Race 6 vs Face-Off 2) or by class (10 COMP vs 21 MSCL at
 Lakeside Getaway Northbound; 19/23 are MSCL at Mountain Parkway Eastbound).
-Face-Offs are 1 lap here (2 racers). The EU and Asia events are next (need
-the region screen and their map paths).
+The lap count varies by track length and class, not simply with the event
+type: Face-Offs are 1 lap in the USA and EU except 33 and 46 (2) and 61, 62,
+67 (2, 2, 3); the Gamedata default differs from the event's own laps for
+13 of the 30 events (e.g. 6: 1 vs 3, 16: 1 vs 2, 33: 2 vs 3, 64/65: 1 vs 2,
+61/62: 2 vs 3), so the manifest now uses the measured values only.
+Asia map path (runs/coop/navx-as58r6): 0 Island Paradise, 1 Tropical Drive,
+2 Golden City, 3 Dockside (the Far East region is two Down presses on the
+Select Region screen).
 
 ## Crash Nav crash: cause and fix (PR #212)
 
@@ -1323,11 +1362,10 @@ and is what `credit_test.sh` copies for the two copies.
   need an online mode and tracking (takedowns, elimination, points, gold
   time); see the table in design.md.
 - The World Tour events' own lap counts are not the track Gamedata defaults:
-  event 0's HUD shows LAP 1/2 while the track default is 3. The USA events
-  are measured (section "Measured World Tour lap counts", 11 events in
-  `tools/wt_laps_measured.tsv`); the EU and Asia events still have to be
-  measured the same way (`tools/coop/wt_laps_run.sh`), so the manifest's
-  track-default laps for them are provisional.
+  event 0's HUD shows LAP 1/2 while the track default is 3. All 30 in-scope
+  events are measured now (section "Measured World Tour lap counts",
+  `tools/wt_laps_measured.tsv`, `tools/coop/wt_laps_run.sh`), so
+  `coop_campaign.txt` carries the event's own lap counts.
 - Disconnect-resilience: both halves are in place in the probe: the credit
   journal + recovery at boot (`journal_test.sh`) and the cross-player pending
   credit on the Takedawn side channel (`pending_test.sh`): an eligible guest

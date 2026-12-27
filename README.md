@@ -144,16 +144,16 @@ The lap count per event is the **event's own lap count measured from the
 game** where known (`tools/wt_laps_measured.tsv`: the race module's lap
 count at the GO read by the lab switch `BO3_COOP_LAPLOG=1` in the offline
 World Tour race the Crash Nav starts; `bash tools/coop/wt_laps_run.sh
-<event>...` runs each event on the walker-only backend, about 80 s each).
-The USA events are measured (11 entries; events 0 and 4 also match their
-race HUD `LAP 1/2` frames); the EU and Asia events still use the track's
-default from its `Gamedata.bgd` (3 for circuits, 2 for the longest tracks -
-Lakeside Getaway, Alpine, Frozen Peak, Coastal Dream, Tropical Drive - and
-1 for the point-to-point tracks - Kings Of The Road, Mountain Parkway,
-Alpine Expressway, Continental Run) until measured, and a World Tour event's
-own laps can differ (event 16: 1 vs 2; event 6: 1 vs 3). `py -3
-tools/laps.py --check takedawn/coop_campaign.txt` checks the manifest
-against the measured table and the track defaults.
+<event>...` runs each event on the walker-only backend, about 80-100 s each,
+moving the Select Region and Select Location cursors as listed in
+`tools/wt_laps_nav.txt`, and checks the track pair and racer count logged at
+the GO against the manifest). All 30 in-scope events are measured (events 0
+and 4 also match their race HUD `LAP 1/2` frames), so the manifest carries
+the event's own lap counts; 13 of the 30 differ from the track's Gamedata
+default (e.g. event 6: 1 vs 3, event 16: 1 vs 2, event 33: 2 vs 3, events
+61/62: 2 vs 3, events 64/65: 1 vs 2). `py -3 tools/laps.py --check
+takedawn/coop_campaign.txt` checks the manifest against the measured table
+(and the track default for any event without a measured entry).
 
 The offline **Crash Nav crash** (access violation in the sound streamer when
 the music streamer overwrote a slot's WBND bank header between the header

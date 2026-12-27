@@ -70,10 +70,10 @@ career through the title's own evaluation (medals seeded from co-op wins
 open the following events), so a co-op career can walk through them.
 
 Lap count for both in-scope types: the event's own lap count measured from
-the game's offline World Tour race where known (`tools/wt_laps_measured.tsv`,
-see `docs/phase2-findings.md`); events not measured yet use the track's
-default from its `Gamedata.bgd` (3 for circuits, 2 for the longest tracks,
-1 for point-to-point tracks) until measured.
+the game's offline World Tour race (`tools/wt_laps_measured.tsv`, all 30
+events; see `docs/phase2-findings.md`). The track's Gamedata default (3 for
+circuits, 2 for the longest tracks, 1 for point-to-point tracks) is only a
+fallback for an event without a measured entry.
 
 ## What already works (first prototype, 2026-12-25)
 

@@ -9,15 +9,42 @@
 # crash badge, 2 Lakeside Getaway, 3 Waterfront, 4 Mountain Parkway,
 # 5 Kings Of The Road, 6 Downtown (further Right presses stay at Downtown).
 #
-# event  right  left
-0	0	0
-4	6	0
-6	3	0
-8	5	0
-10	2	0
-11	6	0
-16	2	0
-18	5	0
-19	4	0
-21	2	0
-23	4	0
+# Europe map: the Select Region screen starts on USA; one Down press selects
+# EUROPE (two: FAR EAST). The EU map right path (runs/coop/navx-eu24r9):
+# 0 Winter City, 1 Frozen Peak, 2 Alpine, 3 Continental Run, 4 Alpine
+# Expressway, 5 Riviera, 6 Coastal Dream, 7 Vineyard (further presses stay).
+#
+# event  right  left  region_down
+0	0	0	0
+4	6	0	0
+6	3	0	0
+8	5	0	0
+10	2	0	0
+11	6	0	0
+16	2	0	0
+18	5	0	0
+19	4	0	0
+21	2	0	0
+23	4	0	0
+24	0	0	1
+27	2	0	1
+29	4	0	1
+33	7	0	1
+34	1	0	1
+37	3	0	1
+40	6	0	1
+44	3	0	1
+46	2	0	1
+50	3	0	1
+52	3	0	1
+54	1	0	1
+# Far East map (two Down presses on the Select Region screen): the right path
+# (runs/coop/navx-as58r6) is 0 Island Paradise, 1 Tropical Drive, 2 Golden
+# City, 3 Dockside (further presses stay at Dockside).
+58	0	0	2
+59	2	0	2
+61	0	0	2
+62	3	0	2
+64	1	0	2
+65	1	0	2
+67	2	0	2
