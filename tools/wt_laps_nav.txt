@@ -1,0 +1,23 @@
+# tools/wt_laps_nav.txt: how many Right (and then Left) presses move the
+# Crash Nav Select Location map cursor from where it opens (Silver Lake,
+# the leftmost badge) to the location of each World Tour event, when the
+# profile has every other event gold (BO3_COOP_LAB_GOLD_ALL=<event>).
+# Used by tools/coop/wt_laps_run.sh; wt_laps_run.sh checks the track key pair
+# and the racer count logged at the GO against the manifest.
+#
+# USA map right path (runs/coop/navx-ga6r10): 0 Silver Lake, 1 Silver Lake
+# crash badge, 2 Lakeside Getaway, 3 Waterfront, 4 Mountain Parkway,
+# 5 Kings Of The Road, 6 Downtown (further Right presses stay at Downtown).
+#
+# event  right  left
+0	0	0
+4	6	0
+6	3	0
+8	5	0
+10	2	0
+11	6	0
+16	2	0
+18	5	0
+19	4	0
+21	2	0
+23	4	0

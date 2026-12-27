@@ -1,0 +1,26 @@
+# Measured lap counts of the World Tour events' own races (offline World Tour
+# race started through the Crash Nav, measured on the coop build with
+# BO3_COOP_LAPLOG=1: the race module's lap count at the GO, car + 0x1394,
+# logged as "LAPLOG flip=... phase=2 total=N track=... place=...").
+#
+# event	laps	track key pair	kind	class	source
+# The HUD frame of the same race was read where available: event 0
+# (runs/coop/wtlaps-fixed/shots/race_hud.png) and event 4
+# (runs/coop/wtd3d-e4/shots/race_hud.png) both show LAP 1/2, matching the
+# LAPLOG total. The class is the car class folder the car select loaded
+# (pveh/<CLASS>/CARn.bgv). The track pair and racer count (6 for a Race, 2
+# for a Face-Off) logged at the GO were checked against the manifest by
+# tools/coop/wt_laps_run.sh; the same-track Face-Off pairs (10/21, 19/23)
+# differ by car class (COMP vs MSCL): with every other event gold, the only
+# non-gold event is the row the Select Event cursor highlights.
+0	2	EA5D4000:C4BD58C9	Race	COMP	wtlaps-e0, HUD LAP 1/2 + LAPLOG
+4	2	C4E45000:C4BD58A3	Race	COMP	wtlaps-e4, HUD LAP 1/2 + LAPLOG
+6	1	9F445000:C4BD587D	Face-Off	COMP	wtlaps-e6, map right x3 -> Waterfront FACE-OFF
+8	1	0C445000:C4BDA5FA	Face-Off	COMP	wtlaps-e8
+10	1	69445000:C4BD9418	Face-Off	COMP	wtlaps-e10
+11	3	C4BD4000:C4BD58A3	Race	MSCL	wtlaps-e11
+16	1	691D4000:C4BD9418	Race	MSCL	wtlaps-e16
+18	1	0C1D4000:C4BDA5FA	Race	MSCL	wtlaps-e18
+19	1	31BD4000:C4BDA620	Face-Off	MSCL	wtlaps-e19
+21	1	69445000:C4BD9418	Face-Off	MSCL	wtlaps-e21
+23	1	31BD4000:C4BDA620	Face-Off	MSCL	wtlaps-e23

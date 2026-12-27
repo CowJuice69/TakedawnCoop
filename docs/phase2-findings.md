@@ -932,6 +932,60 @@ track defaults) are only a starting point: the 15 Race events' own laps
 must be read the same way from each event's HUD (the Burnout Wiki also says
 they vary by car class).
 
+### Measured World Tour lap counts (2026-12-27)
+
+The race's total lap count is in the player's car record at `car + 0x1394`
+(`sub_0018D1AF` stores there what the race module returns from its vtable
+`+0x18`; `sub_0018BFA0` compares `car + 0x10E4` laps done against
+`car + 0x1394 - 1` for the final-lap flag). The coop probe's lab switch
+`BO3_COOP_LAPLOG=1` prints it at every phase change:
+`[COOP] LAPLOG flip=... phase=2 total=N ... track=<track key pair>`.
+Checked against the HUD where dumped: event 0 (2) matches
+`wtlaps-fixed/shots/race_hud.png` **LAP 1/2**; event 4 (2) matches
+`wtd3d-e4/shots/race_hud.png` **LAP 1/2**.
+
+To start event X's own race offline without playing the career, a second
+lab switch `BO3_COOP_LAB_GOLD_ALL=<X>` marks every other race event 0..72
+gold directly in the loaded profile (GP marker indexes included: the pending
+path of `BO3_COOP_LAB_GOLD` cannot mark them) and runs the title's
+evaluation, so X is the only event without a medal. The Crash Nav then
+opens on Silver Lake and the Select Event cursor lands on X's row (all
+other rows show their gold check). The Select Location map cursor is moved
+with Right/Left presses (`tools/coop/wt_laps_scene.sh` `LAPS_RIGHT`/
+`LAPS_LEFT`/`LAPS_REGION_DOWN`); the USA map's Right path is 0 Silver Lake,
+1 Silver Lake crash badge, 2 Lakeside Getaway, 3 Waterfront, 4 Mountain
+Parkway, 5 Kings Of The Road, 6 Downtown (further presses stay at
+Downtown). `tools/wt_laps_nav.txt` holds the presses per event and
+`tools/coop/wt_laps_run.sh <event>...` runs each event on the runtime's
+walker-only backend (`RECOMP_PB_BACKEND=null`, no frame dumps: about 80 s
+per event instead of ~7 min with d3d11 or ~20 min with metal), reads the
+LAPLOG line and checks its track key pair and racer count (6 for a Race, 2
+for a Face-Off) against the manifest. `tools/wt_laps_measured.tsv` holds
+the results; `tools/laps.py`/`tools/manifest_gen.py` use them in
+`coop_campaign.txt`.
+
+Measured so far (USA, all checked OK; class is the car class folder the car
+select loaded):
+
+| event | kind | track | class | laps | Gamedata |
+|---|---|---|---|---|---|
+| 0 | Race | Silver Lake Southbound | COMP | 2 | 3 |
+| 4 | Race | Downtown Northbound | COMP | 2 | 3 |
+| 6 | Face-Off | Waterfront Eastbound | COMP | 1 | 3 |
+| 8 | Face-Off | Kings Of The Road Eastbound | COMP | 1 | 1 |
+| 10 | Face-Off | Lakeside Getaway Northbound | COMP | 1 | 2 |
+| 11 | Race | Downtown Southbound | MSCL | 3 | 3 |
+| 16 | Race | Lakeside Getaway Southbound | MSCL | 1 | 2 |
+| 18 | Race | Kings Of The Road Westbound | MSCL | 1 | 1 |
+| 19 | Face-Off | Mountain Parkway Eastbound | MSCL | 1 | 1 |
+| 21 | Face-Off | Lakeside Getaway Northbound | MSCL | 1 | 2 |
+| 23 | Face-Off | Mountain Parkway Eastbound | MSCL | 1 | 1 |
+
+Notes: same-track Face-Off pairs differ by class (10 COMP vs 21 MSCL at
+Lakeside Getaway Northbound; 19/23 are MSCL at Mountain Parkway Eastbound).
+Face-Offs are 1 lap here (2 racers). The EU and Asia events are next (need
+the region screen and their map paths).
+
 ## Crash Nav crash: cause and fix (PR #212)
 
 Upstream PR: https://github.com/xenophobentx/takedawn/pull/212 (branch
@@ -1269,10 +1323,11 @@ and is what `credit_test.sh` copies for the two copies.
   need an online mode and tracking (takedowns, elimination, points, gold
   time); see the table in design.md.
 - The World Tour events' own lap counts are not the track Gamedata defaults:
-  event 0's HUD shows LAP 1/2 while the track default is 3. The 15 Race
-  events' own laps (by class) still have to be read from each event's HUD
-  now that the Crash Nav works (`tools/coop/wt_race_scene.sh`); the
-  manifest's track-default laps are provisional.
+  event 0's HUD shows LAP 1/2 while the track default is 3. The USA events
+  are measured (section "Measured World Tour lap counts", 11 events in
+  `tools/wt_laps_measured.tsv`); the EU and Asia events still have to be
+  measured the same way (`tools/coop/wt_laps_run.sh`), so the manifest's
+  track-default laps for them are provisional.
 - Disconnect-resilience: both halves are in place in the probe: the credit
   journal + recovery at boot (`journal_test.sh`) and the cross-player pending
   credit on the Takedawn side channel (`pending_test.sh`): an eligible guest

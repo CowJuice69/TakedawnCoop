@@ -29,25 +29,33 @@ the 15 Race and the 15 Face-Off events, in progression order.
 
 Lap counts
 ----------
-Each track's Gamedata.bgd (Tracks/<region>/<code>/Gamedata.bgd) holds a
-track record at 0x3390: the track key pair (two little-endian dwords), five
-zero dwords, then 15, 20, 6 and the track's default lap count (dword at pair
-offset +0x28):
+Two sources, in order of preference:
 
-  US/C* EU/C1,C3,C4 AS/C* (circuits)   -> 3 laps
-  US/M1 EU/C2 (Alpine) EU/M1,M2 AS/M1  -> 2 laps  (the longest tracks)
-  US,P1,P2 EU,P1,P2 (point-to-point)   -> 1 lap
+1. tools/wt_laps_measured.tsv: the World Tour events' own lap counts, read
+   from the race module's lap count at the GO (car + 0x1394, logged by the
+   coop build's lab switch BO3_COOP_LAPLOG=1 as "LAPLOG ... phase=2 total=N
+   track=... place=...") in the offline World Tour race the Crash Nav starts.
+   Cross-checked against the race HUD frame where dumped: event 0 and event 4
+   both show LAP 1/2, matching the LAPLOG total, and the track pair logged at
+   the GO matches the event's pair from PrgData. The campaign manifest uses
+   these values for the events listed there.
 
-Confirmed in the offline Single Event race on Continental Run Eastbound
-(EU/P2_V1, point-to-point): the race HUD shows LAP 1/1
-(runs/coop/singlelaps-scene, tools/coop/single_laps_scene.sh).  The online
-lobby lets the host set any lap count; the campaign manifest uses these
-track defaults.  (A World Tour Race event's own lap count could in principle
-differ by car class; not confirmed, the Crash Nav crashes offline in this
-build before a World Tour race can be started.)
+2. The track's default from Gamedata.bgd (Tracks/<region>/<code>/Gamedata.bgd)
+   for the events not measured yet: the track record at 0x3390 holds the
+   track key pair (two little-endian dwords), five zero dwords, then 15, 20,
+   6 and the track's default lap count (dword at pair offset +0x28):
+
+     US/C* EU/C1,C3,C4 AS/C* (circuits)   -> 3 laps
+     US/M1 EU/C2 (Alpine) EU/M1,M2 AS/M1  -> 2 laps  (the longest tracks)
+     US,P1,P2 EU,P1,P2 (point-to-point)   -> 1 lap
+
+   Confirmed for the offline Single Event race on Continental Run Eastbound
+   (EU/P2_V1, point-to-point): the race HUD shows LAP 1/1
+   (runs/coop/singlelaps-scene, tools/coop/single_laps_scene.sh). A World
+   Tour event's own laps differ from this default (event 0: 2 vs 3).
 
 Usage:
-  py -3 tools/laps.py                     # track table + Race events
+  py -3 tools/laps.py                     # track table + in-scope events
   py -3 tools/laps.py --check <manifest>  # check a campaign manifest
 """
 import os
@@ -66,6 +74,26 @@ RECORD = 0x3390
 LAPS_OFF = 0x28
 RACE_KEY16 = 0x135D
 FACEOFF_KEY16 = 0x13CD
+MEASURED = os.path.join(HERE, "wt_laps_measured.tsv")
+
+
+def read_measured():
+    """event index -> dict(laps, track, kind, cls, source) from the lab runs."""
+    out = {}
+    if not os.path.exists(MEASURED):
+        return out
+    with open(MEASURED, encoding="utf-8") as f:
+        for line in f:
+            s = line.strip()
+            if not s or s.startswith("#"):
+                continue
+            parts = s.split("\t")
+            if len(parts) < 5:
+                continue
+            ev = int(parts[0])
+            out[ev] = dict(laps=int(parts[1]), track=parts[2], kind=parts[3],
+                           cls=parts[4], source=parts[5] if len(parts) > 5 else "")
+    return out
 
 
 def read_laps():
@@ -108,8 +136,12 @@ CAMPAIGN_KINDS = ("Race", "Face-Off")
 
 
 def campaign_events():
-    """[(order, event index, kind, tlist index, folder, laps)] in progression order"""
+    """[(order, event index, kind, tlist index, folder, laps)] in progression order
+
+    laps is the measured World Tour lap count (tools/wt_laps_measured.tsv)
+    when there is one, else the track's Gamedata default."""
     laps = read_laps()
+    measured = read_measured()
     pm = trackmap.pair_to_folder()
     p2i = {p: i for i, p in enumerate(trackmap.tlist_pairs())}
     rows = [r for r in eventmap.build_map() if event_kind(r) in CAMPAIGN_KINDS]
@@ -120,16 +152,37 @@ def campaign_events():
         folder = pm.get(pair, "?")
         ti = p2i.get(pair, -1)
         tlap = laps.get(ti, ("?", 0))[1]
-        out.append((r["order"], r["idx"], event_kind(r), ti, folder, tlap))
+        m = measured.get(r["idx"])
+        eff = m["laps"] if m else tlap
+        out.append((r["order"], r["idx"], event_kind(r), ti, folder, eff))
     return out
 
 
 def check(manifest):
+    measured = read_measured()
     want = {idx: (kind, tlap) for (_order, idx, kind, _ti, _folder, tlap) in campaign_events()}
     kinds = {r["idx"]: event_kind(r) for r in eventmap.build_map()}
+    rows = {r["idx"]: r for r in eventmap.build_map()}
     bad = 0
     n = 0
     seen = set()
+    # the measured table itself: in-scope event, kind, track pair and laps
+    for ev, m in sorted(measured.items()):
+        if ev not in want:
+            print(f"measured event {ev}: not an in-scope World Tour event ({kinds.get(ev, '?')})")
+            bad += 1
+            continue
+        r = rows[ev]
+        pair = f"{r['ta']:08X}:{r['tb']:08X}"
+        if m["track"].upper() != pair:
+            print(f"measured event {ev}: track {m['track']} does not match the event's track {pair}")
+            bad += 1
+        if m["kind"] != want[ev][0]:
+            print(f"measured event {ev}: kind {m['kind']} does not match {want[ev][0]}")
+            bad += 1
+        if not 1 <= m["laps"] <= 9:
+            print(f"measured event {ev}: lap count {m['laps']} out of range")
+            bad += 1
     with open(manifest, encoding="utf-8") as f:
         for line in f:
             s = line.strip()
@@ -146,12 +199,15 @@ def check(manifest):
                 print(f"event {idx}: not an in-scope World Tour event ({kinds.get(idx, '?')})")
                 bad += 1
             elif want[idx][1] != laps:
-                print(f"event {idx}: manifest has {laps} lap(s), {want[idx][1]} from the track Gamedata")
+                src = "measured" if idx in measured else "the track Gamedata"
+                print(f"event {idx}: manifest has {laps} lap(s), {want[idx][1]} from {src}")
                 bad += 1
     for idx in sorted(set(want) - seen):
         print(f"event {idx}: {want[idx][0]} event missing from the manifest")
         bad += 1
-    print(f"{manifest}: {n} event line(s), {bad} mismatch(es), {len(want)} in-scope events (Race + Face-Off)")
+    n_meas = sum(1 for idx in want if idx in measured)
+    print(f"{manifest}: {n} event line(s), {bad} mismatch(es), {len(want)} in-scope events (Race + Face-Off), "
+          f"{n_meas} measured lap count(s), {len(want) - n_meas} track default(s)")
     return 1 if bad else 0
 
 
@@ -159,14 +215,16 @@ def main(argv):
     if len(argv) >= 2 and argv[0] == "--check":
         return check(argv[1])
     laps = read_laps()
-    print("tlist  folder      laps")
+    measured = read_measured()
+    print("tlist  folder      gamedata_laps")
     for idx in sorted(laps):
         folder, n = laps[idx]
         print(f"{idx:5d}  {folder:<10}  {n}")
     print()
-    print("order  event  kind       tlist  folder      laps")
+    print("order  event  kind       tlist  folder      laps  source")
     for order, idx, kind, ti, folder, n in campaign_events():
-        print(f"{order:5d}  {idx:5d}  {kind:<9}  {ti:5d}  {folder:<10}  {n}")
+        src = "measured" if idx in measured else "gamedata"
+        print(f"{order:5d}  {idx:5d}  {kind:<9}  {ti:5d}  {folder:<10}  {n:4d}  {src}")
     print()
     counts = {}
     for r in eventmap.build_map():
