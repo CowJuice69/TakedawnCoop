@@ -1371,6 +1371,20 @@ which opens events 1..3 - the raw fresh profile only has event 0 open):
   -> medal 1`, `credit: staged event 2 Burning Lap medal 1 ...`, `event
   medal -1 -> 1, open count=5` and autosave. PASS (bronze: 137.583 s is
   between the silver 132 and bronze 160 times).
+- `bash tools/coop/bl_hspc_test.sh` (~12 minutes, run
+  `blhspc-20261227-224920`): a Burning Lap event whose Special Event car is
+  class HSPC (event 28, Silver Lake Southbound, 1 lap, targets 90/100/115 s)
+  with `BO3_COOP_LAB_GOLD_ALL=28` on both copies (every other event gold,
+  event 28 open) and the lab manifest `tools/coop/lab_campaign_bl28.txt`,
+  `BO3_COOP_LAB_BLAP=85` (gold) and the forced finish. The host applies
+  event 28 with `w7 03000000 -> 01000700 series=7` (SERIES LOCK 7 = RACE
+  SPECIAL); the title shows the CAR SERIES CHANGED prompt (lobby state
+  0x0F, the `td4_host.sh` harness accepts it), both copies load a
+  `pveh/HSPC/CARn.bgv` (host CAR24), the guest joins with the code, at the
+  finish both log `Burning Lap: event 28 best lap 85.000 s (lab override)
+  ... targets 90.0/100.0/115.0 -> medal 3`, stage gold, evaluate (-1 -> 3),
+  journal `CREDIT event=28 a=-1 b=3` and autosave. PASS - the HSPC ->
+  RACE SPECIAL mapping is right.
 
 ## Crash Nav crash: cause and fix (PR #212)
 
@@ -1703,6 +1717,10 @@ Environment:
     guest 1st (best lap 137.583 s), the host 2nd (own best 144.783 s); both
     copies credited bronze 1 from the race's best lap of either player and
     autosaved.
+  - `bl_hspc_test.sh` (run `blhspc-20261227-224920`) PASS: event 28 (HSPC
+    car) -> SERIES LOCK 7 RACE SPECIAL (`w7 01000700`), the title's series
+    prompt (state 0x0F), both copies picked a `pveh/HSPC` car and both
+    credited gold 3 (`CREDIT event=28 a=-1 b=3`) and autosaved.
   - Regression around the Burning Lap changes: `campaign_test` (run
     `regression-20261227-184516`, the w7 grep updated to the SERIES LOCK
     `02000200`), `event_sync_test` (the `td4_host.sh` CREATE GAME press now

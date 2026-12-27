@@ -280,6 +280,12 @@ a natural 1-lap race (no forced finish, no override) on event 2 (Waterfront
 Westbound, 1 lap, COMPACT, `w7 01000200`): the guest finishes 1st with best
 lap 137.583 s, the host 2nd (own best 144.783 s), and both copies credit
 bronze 1 from the best lap of either player and autosave.
+`bash tools/coop/bl_hspc_test.sh` (~12 minutes) checks a Burning Lap event
+whose Special Event car is class HSPC (`pveh/HSPC`, SERIES LOCK 7 RACE
+SPECIAL): event 28 with `BO3_COOP_LAB_GOLD_ALL=28`, `BO3_COOP_LAB_BLAP=85`
+-> `w7 01000700 series=7`, the title's CAR SERIES CHANGED prompt (state
+0x0F), both copies pick a RACE SPECIAL car, and both credit gold 3
+(`CREDIT event=28 a=-1 b=3`) and autosave.
 
 `bash tools/coop/late_winner_test.sh` (~10 minutes) checks the finish
 order: the guest (forced 2nd) crosses the line 600 flips before the host
