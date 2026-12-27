@@ -82,6 +82,11 @@ the event's class like the World Tour event does: when the class changes,
 the lobby shows "CAR SERIES HAVE CHANGED FOR THIS EVENT. PLEASE SELECT A NEW
 CAR." and opens SELECT CAR filtered to that class.
 
+Campaign status in the lobby: the title's lobby status line gets the event
+and the local campaign progress appended when it fits
+(`... - COOP E14 1L 12/30`), or `COOP ALL DONE` / `COOP NO OPEN EVENT` when
+the host's campaign step has no next event (announced to the guest too).
+
 ## What already works (first prototype, 2026-12-25)
 
 - Two-copy LAN lab (`docs/lab.md`).

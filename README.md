@@ -216,10 +216,17 @@ autosave. The simulation runs about 3x slower than real time on this PC, so
 a 1-lap race takes ~8-9 minutes of real time.
 
 `bash tools/coop/ticker_test.sh` (~8 minutes) checks the campaign ticker in
-the lobby: the title's own status line gets the chosen event appended when
-it fits (`CODE ... - HOST: PRESS START WHEN READY - COOP E14 1L` on the
-host, `... WAITING FOR THE HOST - COOP E14 1L` on the guest) and a host
-frame is captured for the visual check.
+the lobby: the title's own status line gets the chosen event and the local
+profile's campaign progress appended when it fits (`CODE ... - HOST: PRESS
+START WHEN READY - COOP E14 1L 1/2` on the host, `... WAITING FOR THE HOST -
+COOP E14 1L 1/2` on the guest; `done/total` = manifest events gold in the
+local profile) and a host frame is captured for the visual check.
+`bash tools/coop/campaign_ui_test.sh` (~9 minutes) checks the two "no next
+campaign event" texts: with a fresh profile + `BO3_COOP_LAB_GOLD=0` (event 0
+gold, the rest of the manifest locked) both lobbies show `COOP NO OPEN
+EVENT` (the host announces it on the side channel, `d[4]=0xFF`); with every
+manifest event gold (`BO3_COOP_LAB_GOLD_ALL=1`) the host lobby shows `COOP
+ALL DONE`.
 
 `bash tools/coop/late_winner_test.sh` (~10 minutes) checks the finish
 order: the guest (forced 2nd) crosses the line 600 flips before the host

@@ -847,6 +847,44 @@ frame's bottom line reads `...own Northbound - 1 Lap - No series lock` /
 frame `host/burst-tk/fb_flip_05499.png`): `PASS: both lobbies show the
 campaign event in the ticker ('... - COOP E14 1L').`
 
+### Campaign status in the lobby ticker (2026-12-27)
+
+The ticker now carries the local profile's campaign progress:
+`COOP E<event> <laps>L <done>/<total>` (e.g. `COOP E14 1L 1/2` on the user
+reference profile + `lab_campaign_event14.txt`; `COOP E4 2L 0/30` on a fresh
+profile), where `<done>` = manifest events that are gold in the local
+profile (`profile + 0x386 + event == 3`) and `<total>` = the manifest's
+event count (`cp_campaign_progress` in `coop_probe.c`). The worst case
+`COOP E72 9L 30/30` is 17 characters; with the title's 41-character coded
+host status the line is 61 units (`LINE_UNITS - 1` = 63).
+
+When the host campaign step finds no next campaign event, the host ticker
+says `COOP ALL DONE` (every manifest event gold) or `COOP NO OPEN EVENT`
+(the rest of the manifest is locked in the host's profile:
+`campaign flip=... host has no next campaign event (all campaign events
+gold|no campaign event open)`), and the host announces that state on the
+side channel (`d[3]=1, d[4]=0xFF, d[5]=1` all gold / `2` none open), so the
+guest shows the same text (`credit sync: host <id> announced no next
+campaign event (...)`). While the campaign step is on and found nothing the
+manual-pick fallback is skipped, so a lobby request that happens to equal a
+manifest line (e.g. the default `C4BD4000:C4BD58A3` at 3 laps = event 11)
+is not announced as that event.
+
+- `ticker_test.sh` PASS with the progress suffix (`runs/coop/ticker-20261227-085713`):
+  host `CODE PRGWF - HOST: PRESS START WHEN READY - COOP E14 1L 1/2`,
+  guest `CODE PRGWF - WAITING FOR THE HOST - COOP E14 1L 1/2`.
+- `campaign_ui_test.sh` PASS (`runs/coop/campaignui-20261227-090402`):
+  fresh profile + `BO3_COOP_LAB_GOLD=0` (event 0 gold, the rest of the
+  manifest locked): host `campaign flip=2878: host has no next campaign
+  event (no campaign event open)`, ticker `CODE KNJ4R - HOST: PRESS START
+  WHEN READY - COOP NO OPEN EVENT`; guest `credit sync: host 53C3400A
+  announced no next campaign event (no campaign event open)`, ticker
+  `CODE KNJ4R - WAITING FOR THE HOST - COOP NO OPEN EVENT`. Then a host with
+  `BO3_COOP_LAB_GOLD_ALL=1` (every manifest event gold, only the
+  non-campaign event 1 not): `host has no next campaign event (all campaign
+  events gold)`, ticker `CODE TPCSY - HOST: PRESS START WHEN READY - COOP
+  ALL DONE`.
+
 ## Campaign manifest: the 15 Race events, track names and laps
 
 Track names come from two places, both matching: the title's own lobby
