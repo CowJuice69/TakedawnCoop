@@ -1386,6 +1386,83 @@ which opens events 1..3 - the raw fresh profile only has event 0 open):
   journal `CREDIT event=28 a=-1 b=3` and autosave. PASS - the HSPC ->
   RACE SPECIAL mapping is right.
 
+### Road Rage research (2026-12-27)
+
+The 14 Road Rage events (PrgData f14 = 3, event key's second dword high 16
+bits `0x13A8`) hold the same Gamedata.bgd event record layout as the
+Burning Lap events, with three numbers at pair offset `+0x10` in
+descending order - gold, silver and bronze **takedown targets**:
+
+| event | region | track | class | targets gold/silver/bronze |
+|---|---|---|---|---|
+| 3 | US | Downtown Southbound | - | 5 / 3 / 1 |
+| 14 | US | Downtown Northbound | - | 9 / 5 / 2 |
+| 20 | US | Mountain Parkway Westbound | - | 10 / 7 / 3 |
+| 25 | EU | Vineyard Southbound | - | 12 / 8 / 4 |
+| 26 | EU | Alpine Northbound | - | 10 / 7 / 5 |
+| 31 | EU | Riviera Southbound | - | 12 / 8 / 5 |
+| 39 | EU | Vineyard Northbound | - | 15 / 8 / 4 |
+| 45 | EU | Riviera Northbound | - | 14 / 8 / 4 |
+| 47 | EU | Coastal Dream Northbound | - | 20 / 15 / 8 |
+| 48 | EU | Coastal Dream Southbound | - | 14 / 10 / 6 |
+| 55 | AS | Golden City Northbound | - | 16 / 10 / 5 |
+| 60 | AS | Dockside Northbound | - | 20 / 14 / 7 |
+| 66 | AS | Tropical Drive Westbound | - | 20 / 12 / 6 |
+| 68 | AS | Dockside Southbound | - | 24 / 16 / 8 |
+
+(classes not measured yet). Offline World Tour Road Rage run
+(`tools/coop/wt_rr_run.sh 14 6 0`, run `wtrr-e14`): the event is a **180 s**
+timed battle against 3 rivals (4 racers: `place=1/4` at the GO), LAPLOG at
+the GO `total=0 laps_done=0`; at time-up the local car goes phase 2 -> 3 at
+GO + 10462 flips (180 s): `FINISH: place=2/4 time=FLT_MAX best=90.933
+laps=1`; the results page (`sub_000617D0`, the f14 = 3 branch of the
+results module: reads `0x73B8A8` state and `0x73B914` = medal index 0/1/2
+= gold/silver/bronze, other = none) staged nothing for the autopilot
+(`result enter/leave ebx(medal)=0`, no eval). The new lab switch
+`BO3_COOP_LAB_RRDUMP=1` (coop_probe.c) dumps `0x73B8A0..0x73B91C` and
+`0x73E080..0x73E09C` at every phase change; at the end of event 14
+(targets 9/5/2): `73B8A0 = FFFF0002`, +0x04 = 2, +0x08 (`73B8A8`) = 2,
++0x1C = best lap 90.933 (float), +0x68 (`73B908`) = 1, +0x6C = 1, +0x74
+(`73B914`) = 4 (none); `73E080..` all zero offline. Read as: `0x73B914` =
+medal index (4 = none), `0x73B908` = the player's takedowns (1 here with
+rank 2/4 and no medal - to be confirmed with a run that reaches bronze);
+the results code compares `0x73B908` with the event-table value at
+`0x44D680 + event*0x230 + 0x114` in its other branch, and `sub_00061A20` /
+`sub_00061AA0` compare the `0x73B8A0` struct with the `0x73E080` one (the
+two sides' scores: dwords `0x73B8A8` / `0x73E088` against 5).
+
+Online lobby **GAME MODE = Road Rage** exists: the Options page row GAME
+MODE is `page + 0x6E4`, and the single-race apply (`sub_00099B90`) writes
+it into lobby request **w5** (`0x55DE80 + 0x14`): 0 Single Race, 1 Road
+Rage. `tools/coop/rr_lobby_probe.sh` (run `rrlobby-20261227-230823`) shows
+the page in Road Rage mode: rows 0 GAME MODE, 1 REGION, 2 TRACK, 3 LAPS,
+4 BLUE TEAM SERIES LOCK (`page + 0x6F4`, choice -> w7 bits 8..15), 5 RED
+TEAM SERIES LOCK (`page + 0x6F8` -> w6 bits 8..15), 6 RED TEAM INFINITE
+BOOST (`page + 0x6FC`, default 1 -> w6 bits 16..23); lobby-req after
+Continue: `... EA5D4000 00000000 00000001 01010124 04000100 C4BD58C9 ...`
+(w5 = 1, w6 = 01010124, w7 = laps 4 << 24 | series 1 << 8). The probe's
+OPT line does not print `0x6E4` (mode) yet. `tools/coop/rr_online_probe.sh`
+(run `rr-20261227-231321`): host switched the coded lobby to Road Rage
+(w5 = 1), the guest joined with the code, the online race started on the
+event track (`EA5D4000:C4BD58C9`, vt `003A9E5C`, 2 racers in the racer
+table = host + guest, flow 0x30, LAPLOG `phase=2 total=3
+laps_done=0xFFFFFFFF`); no phase 2 -> 3 after 330 game seconds (guest
+stopped at 197 s, host ran on alone), so the online Road Rage duration /
+end condition is not the offline 180 s - open question (timer value,
+target-based end, or waiting for the red team / the other player). The
+red-team rivals are AI (not in the racer table).
+
+Next for Road Rage co-op: (1) run an online Road Rage to its real end with
+both copies alive (longer timeout) and check the end condition and whether
+the online results show takedowns, and where the remote player's / red
+team's takedowns live (`0x73E088`?); (2) host campaign step: for a Road
+Rage event put w5 = 1 (mode), track in w3/w8, class into w7 bits 8..15
+(BLUE TEAM SERIES LOCK) and the red-team lock/boost (w6); (3) rule: the
+takedowns of either player against the event's gold/silver/bronze takedown
+targets (like Burning Lap: medal 1..3 staged in the pending fields, done
+with any medal), with a lab override for the takedown count; (4) offline
+class measurement per Road Rage event.
+
 ## Crash Nav crash: cause and fix (PR #212)
 
 Upstream PR: https://github.com/xenophobentx/takedawn/pull/212 (branch

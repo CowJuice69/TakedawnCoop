@@ -287,6 +287,20 @@ SPECIAL): event 28 with `BO3_COOP_LAB_GOLD_ALL=28`, `BO3_COOP_LAB_BLAP=85`
 0x0F), both copies pick a RACE SPECIAL car, and both credit gold 3
 (`CREDIT event=28 a=-1 b=3`) and autosave.
 
+**Road Rage research** (not in the manifest yet, 14 events): the title's
+online lobby has a real Road Rage **GAME MODE** (Options page row GAME MODE
+-> lobby request w5 = 1; rows BLUE TEAM SERIES LOCK -> w7 bits 8..15, RED
+TEAM SERIES LOCK -> w6 bits 8..15, RED TEAM INFINITE BOOST -> w6 bits
+16..23), and offline the Road Rage events are 180 s battles against 3
+rivals with gold/silver/bronze **takedown targets** in Gamedata.bgd (e.g.
+event 14 9/5/2), the results page taking the medal index from
+`0x73B914`. Research probes: `tools/coop/wt_rr_run.sh <event> <right>
+<region_down>` (offline RR with the probe, `BO3_COOP_LAB_RRDUMP=1` dumps
+the result globals), `tools/coop/rr_lobby_probe.sh` (Options page game
+mode) and `tools/coop/rr_online_probe.sh` (two-copy Road Rage lobby);
+details and open questions in `docs/phase2-findings.md` "Road Rage
+research".
+
 `bash tools/coop/late_winner_test.sh` (~10 minutes) checks the finish
 order: the guest (forced 2nd) crosses the line 600 flips before the host
 (forced 1st) and credits event 4 at once (the title's place sorter makes the

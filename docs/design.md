@@ -68,7 +68,7 @@ can be decided from the online race the mod can run:
 | **Race** | 15 | finish 1st | **in scope**: either player finishes 1st (OR) |
 | **Face-Off** | 15 | beat the lone rival (1st) and win their car | **in scope**: it is a race, so the same 1st-place rule; the title's own evaluation grants the medal (and the car unlock) to eligible players |
 | Grand Prix | 7 GPs / 24 rounds | highest points over 3-4 races | out of scope: a multi-race points series, not a single online race |
-| Road Rage | 14 | reach the takedown target before the time / car runs out | out of scope: the online lobby's Single Race does not run Road Rage rules; needs a takedown-count rule and an online Road Rage mode |
+| Road Rage | 14 | reach the takedown target before the time / car runs out | research in progress (2026-12-27): the online lobby has a real **Road Rage game mode** (Options GAME MODE -> lobby request w5 = 1, Blue/Red team series locks in w7/w6, red team boost; offline the events are 180 s battles vs 3 rivals with gold/silver/bronze takedown targets in Gamedata.bgd); needs the online RR end condition and a takedown-count rule before it enters scope |
 | Eliminator | 6 | last car standing (last place out at each lap end) | out of scope: needs the online Eliminator mode and elimination tracking |
 | **Special Event / Burning Lap** | 16 | beat the gold time in one lap (or the special event's own goal) | **in scope**: 1-lap online race; the best lap of either player is compared with the event's gold / silver / bronze target times (`tools/wt_targets.tsv`); the medal (1..3) is credited, done with any medal |
 
