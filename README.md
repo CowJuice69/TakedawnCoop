@@ -138,12 +138,14 @@ Eastbound Race (3), 58 Island Paradise Northbound Race (3), 64 Tropical
 Drive Westbound Race (2)... The names match the title's lobby bottom line
 (`tools/coop/trackname_probe.sh`) and its track-name table, which the probe's
 development log dumps for all 36 tracks (`trackname <tlist>:`). The lap count
-per event is the track's default from its `Gamedata.bgd` (3 for circuits, 2
-for the longest tracks - Lakeside Getaway, Alpine, Frozen Peak, Coastal
-Dream, Tropical Drive - and 1 for the point-to-point tracks - Kings Of The
-Road, Mountain Parkway, Alpine Expressway, Continental Run); an offline
-Single Event race on Continental Run Eastbound shows `LAP 1/1` in its HUD
-(`tools/coop/single_laps_scene.sh`). `py -3 tools/laps.py --check
+per event is provisional: the track's default from its `Gamedata.bgd` (3
+for circuits, 2 for the longest tracks - Lakeside Getaway, Alpine, Frozen
+Peak, Coastal Dream, Tropical Drive - and 1 for the point-to-point tracks -
+Kings Of The Road, Mountain Parkway, Alpine Expressway, Continental Run; an
+offline Single Event race on Continental Run Eastbound shows `LAP 1/1`,
+`tools/coop/single_laps_scene.sh`), but a World Tour event's own laps can
+differ: event 0's World Tour race HUD shows `LAP 1/2`
+(`runs/coop/wtlaps-fixed/shots/race_hud.png`). `py -3 tools/laps.py --check
 takedawn/coop_campaign.txt` checks the manifest.
 
 The offline **Crash Nav crash** (access violation in the sound streamer when

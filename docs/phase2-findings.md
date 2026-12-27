@@ -922,11 +922,15 @@ Single Event > Race, Europe, track 15 = Continental Run Eastbound
 (the options shot `single_options.png` names the track). The online lobby
 lets the host set any lap count; the manifest uses these track defaults.
 
-The World Tour Race events' own laps are assumed to be the track defaults.
-Read directly, they could differ by car class (the Burnout Wiki says a
-short track such as Downtown can have 2 laps in Muscle but 3 in Sports).
-The offline Crash Nav that blocked the HUD check is now fixed (next
-section); the World Tour event 0 race is reachable again.
+The World Tour Race events' own lap count is **not** the track default:
+with the Crash Nav fixed (next section), the offline World Tour event 0 race
+(Silver Lake Southbound, Compact) was started with
+`tools/coop/wt_race_scene.sh` and its HUD frame
+`runs/coop/wtlaps-fixed/shots/race_hud.png` shows **LAP 1/2** at the GO,
+although the track's Gamedata default is 3. So the manifest's laps (the
+track defaults) are only a starting point: the 15 Race events' own laps
+must be read the same way from each event's HUD (the Burnout Wiki also says
+they vary by car class).
 
 ## Crash Nav crash: cause and fix (PR #212)
 
@@ -976,7 +980,9 @@ Upstream PR: https://github.com/xenophobentx/takedawn/pull/212 (branch
     (`runs/coop/wtlaps-lab`): Crash Nav > USA > Silver Lake > RACE > car ->
     race in play (autopilot engaged) in 696 s, no crash.
   - `tools/coop/wt_race_scene.sh` normal with the fix, CAPTURE=1
-    (`runs/coop/wtlaps-fixed`): same route; `race_hud` frame captured.
+    (`runs/coop/wtlaps-fixed`): same route; race in play at flip 7244
+    (867 s), no crash; `shots/race_hud.png` shows the World Tour event 0
+    HUD `LAP 1/2` and `shots/car_select.png` the compact car select.
   - `py -3 -m tools.region.check`: the two missing `sub_001CE500` twin errors
     are gone (91 pre-existing problems remain on the 0.3.1 base).
 - **Still open**: PAL/PAL-ENSV builds need their own XBEs to confirm the twin
@@ -1262,12 +1268,11 @@ and is what `credit_test.sh` copies for the two copies.
   Burning Lap (16) and the 7 Grand Prix (24 rounds) - their win rules would
   need an online mode and tracking (takedowns, elimination, points, gold
   time); see the table in design.md.
-- The Race events' own lap counts are the track Gamedata defaults (3 for
-  circuits, 2 for the longest tracks, 1 for point-to-point; confirmed for an
-  offline Single Event race on Continental Run Eastbound: LAP 1/1). A World
-  Tour Race event's laps could differ by car class (Burnout Wiki: Downtown
-  2 laps in Muscle, 3 in Sports); not confirmed because the offline Crash
-  Nav crashes in this build before a World Tour race starts.
+- The World Tour events' own lap counts are not the track Gamedata defaults:
+  event 0's HUD shows LAP 1/2 while the track default is 3. The 15 Race
+  events' own laps (by class) still have to be read from each event's HUD
+  now that the Crash Nav works (`tools/coop/wt_race_scene.sh`); the
+  manifest's track-default laps are provisional.
 - Disconnect-resilience: both halves are in place in the probe: the credit
   journal + recovery at boot (`journal_test.sh`) and the cross-player pending
   credit on the Takedawn side channel (`pending_test.sh`): an eligible guest
