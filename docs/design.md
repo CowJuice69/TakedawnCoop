@@ -40,6 +40,15 @@ Updated 2026-12-25 (replaces the earlier "everyone gets full credit" rule).
   A credit for an eligible player who is disconnected is kept pending and
   applied when that player returns.
 - If neither player finishes 1st, the event does not count and can be retried.
+- **Burning Lap (Special Event) rule** (2026-12-27): a Burning Lap event is
+  played as a **1-lap online race**; the race's **best lap of either player**
+  decides the medal against the event's own gold / silver / bronze target
+  times (gold if the best lap <= the gold time, silver if <= silver, bronze
+  if <= bronze; slower than bronze = no medal and no credit, the event stays
+  open for another try). The medal (1..3) is staged into the profile, so the
+  event counts as done in the campaign with **any** medal (bronze or
+  better). The same unlock gate, OR credit, journal and pending-credit rules
+  apply; the pending credit carries the medal the host earned.
 
 Example: host is near the end of the game and invites a friend who has not
 unlocked that event. Host finishes 1st -> the host's campaign and local career
@@ -61,21 +70,21 @@ can be decided from the online race the mod can run:
 | Grand Prix | 7 GPs / 24 rounds | highest points over 3-4 races | out of scope: a multi-race points series, not a single online race |
 | Road Rage | 14 | reach the takedown target before the time / car runs out | out of scope: the online lobby's Single Race does not run Road Rage rules; needs a takedown-count rule and an online Road Rage mode |
 | Eliminator | 6 | last car standing (last place out at each lap end) | out of scope: needs the online Eliminator mode and elimination tracking |
-| Special Event / Burning Lap | 16 | beat the gold time in one lap (or the special event's own goal) | out of scope: a time target, not 1st place; needs a lap-time rule |
+| **Special Event / Burning Lap** | 16 | beat the gold time in one lap (or the special event's own goal) | **in scope**: 1-lap online race; the best lap of either player is compared with the event's gold / silver / bronze target times (`tools/wt_targets.tsv`); the medal (1..3) is credited, done with any medal |
 
-So the campaign manifest lists the **30 regular Race and Face-Off events**
-(15 of each) in progression order; the other types stay uncredited until a
-rule and an online mode for them exist. Their events still unlock in the
-career through the title's own evaluation (medals seeded from co-op wins
-open the following events), so a co-op career can walk through them.
+So the campaign manifest lists the **46 in-scope events** in progression
+order: the 15 Race, the 15 Face-Off and the 16 Burning Lap events. The other
+types stay uncredited until a rule and an online mode for them exist. Their
+events still unlock in the career through the title's own evaluation (medals
+seeded from co-op wins open the following events), so a co-op career can
+walk through them.
 
-Lap count for both in-scope types: the event's own lap count measured from
-the game's offline World Tour race (`tools/wt_laps_measured.tsv`, all 30
-events; see `docs/phase2-findings.md`). The track's Gamedata default (3 for
-circuits, 2 for the longest tracks, 1 for point-to-point tracks) is only a
-fallback for an event without a measured entry.
+Lap count: the event's own lap count measured from the game's offline World
+Tour race (`tools/wt_laps_measured.tsv`; see `docs/phase2-findings.md`).
+The track's Gamedata default (3 for circuits, 2 for the longest tracks, 1
+for point-to-point tracks) is only a fallback; a Burning Lap event is 1 lap.
 
-Car class for both in-scope types: the event's measured car class (Compact,
+Car class: the event's measured car class (Compact,
 Muscle, Coupe, Sport, Super) goes into the online lobby's SERIES LOCK (the
 lobby request's w7 bits 8..15), so the title limits the players' cars to
 the event's class like the World Tour event does: when the class changes,
@@ -84,9 +93,9 @@ CAR." and opens SELECT CAR filtered to that class.
 
 Campaign status in the lobby: the title's lobby status line gets the event
 and the local campaign progress appended when it fits
-(`... - COOP E14 1L 12/30`), or `COOP ALL DONE` / `COOP NO OPEN EVENT` when
+(`... - COOP E14 1L 12/46`), or `COOP ALL DONE` / `COOP NO OPEN EVENT` when
 the host's campaign step has no next event (announced to the guest too).
-When several campaign events are open and not gold (up to 4), the host gets
+When several campaign events are open and not done (up to 4), the host gets
 the title's own question box as a **campaign card** in the lobby listing
 them (d-pad + A to choose, 9 s timeout or B = the next event, row 0); the
 chosen event is applied like the automatic pick (track, laps, class) and
@@ -120,9 +129,11 @@ network ports). Later milestones need real internet testing on a second PC.
 1. Campaign manifest: event list, order, rules.
 2. Host campaign state and sync.
 3. Event -> online bridge (highest-risk piece).
-4. Result gate and credit: if either finished 1st, advance the host campaign;
-   credit each local profile only if that event was unlocked there before the
-   race; journal pending credits for eligible disconnected players.
+4. Result gate and credit: if either finished 1st (Race / Face-Off) or the
+   best lap of either player earns a medal (Burning Lap), advance the host
+   campaign; credit each local profile only if that event was unlocked there
+   before the race; journal pending credits for eligible disconnected
+   players.
 5. Overlay and recovery: campaign screen, next event, resume, disconnects.
 
 ## Phase 0 status

@@ -2,8 +2,10 @@
 """Write takedawn/coop_campaign.txt from PrgData + tools/laps.py.
 
 The manifest lists the in-scope World Tour events (docs/design.md): the 15
-Race events and the 15 Face-Off events (both follow the 1st-place win rule),
-in progression order, with each event's track key pair, its lap count and the
+Race events and the 15 Face-Off events (1st-place win rule) and the 16
+Burning Lap / Special Event events (best lap of either player against the
+event's target times, tools/wt_targets.tsv), in progression order, with each
+event's track key pair, its lap count and the
 track name from the title's track table (dumped by the probe's development
 log as `trackname <tlist>:`, see docs/phase2-findings.md; the names also
 appear on the lobby bottom line). The lap count is the event's own lap count
@@ -58,14 +60,18 @@ HEADER = """# Takedawn co-op campaign manifest (coop_campaign.txt)
 # hand gets the manifest event of that track and lap count (open and below
 # gold preferred) and announces it too.
 #
-# These are the 30 in-scope World Tour events in progression order (US, EU,
+# These are the 46 in-scope World Tour events in progression order (US, EU,
 # Asia): the 15 "Race" events (PrgData type field f14 = 0, event key's second
 # dword high 16 bits 0x135D) and the 15 "Face-Off" events (f14 = 0, second
-# dword high 16 bits 0x13CD), which follow the same 1st-place win rule
-# (docs/design.md). Not listed: the 15 Road Rage events (f14 = 3), 6
-# Eliminators (f14 = 1), 16 Special Event / Burning Lap events (f14 = 4) and
-# the Grand Prix events (7 markers, 24 rounds) - their win conditions are not
-# defined for co-op yet (tools/laps.py prints the kinds).
+# dword high 16 bits 0x13CD), which follow the 1st-place win rule
+# (docs/design.md), and the 16 Special Event / Burning Lap events (f14 = 4):
+# 1 lap each, credited with the medal of the best lap of either player
+# against the event's gold / silver / bronze target times
+# (tools/wt_targets.tsv, embedded in the probe as s_event_bl_target); a
+# Burning Lap event is done with any medal. Not listed: the 14 Road Rage
+# events (f14 = 3), 6 Eliminators (f14 = 1) and the Grand Prix events (7
+# markers, 24 rounds) - their win conditions are not defined for co-op yet
+# (tools/laps.py prints the kinds).
 #
 # Track names are the title's own track table (upper-case names at 0x39ECE0,
 # dumped by the probe's development log as "trackname <tlist>:"; also on the

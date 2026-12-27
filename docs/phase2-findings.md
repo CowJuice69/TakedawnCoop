@@ -1248,6 +1248,130 @@ Asia map path (runs/coop/navx-as58r6): 0 Island Paradise, 1 Tropical Drive,
 2 Golden City, 3 Dockside (the Far East region is two Down presses on the
 Select Region screen).
 
+### Burning Lap / Special Event events: target times, classes and the co-op rule (2026-12-27)
+
+The 16 Special Event / Burning Lap events (PrgData type field f14 = 4, event
+key's second dword high 16 bits `0x13F2`; `tools/laps.py` kind "Burning
+Lap") are single-lap time trials: the offline World Tour race has one racer
+(`place=1/1`), the race module's lap count at the GO is 1 (`LAPLOG ...
+phase=2 total=1 ... place=1/1`) and the lap time is the result (`FINISH:
+place=1/1 time=T best=T laps=1`). The medal target times are in each
+track's `Gamedata.bgd`: the event record holds the track key pair, the
+event key pair (the keys of the XBE table at `0x39DF38`) and three floats at
+pair offset `+0x10`: gold, silver and bronze lap time in seconds, ascending
+(e.g. US/C3_V1 event 28 at `0x9B90`: 90.0 100.0 115.0; US/C2_V1 event 1:
+63 70 90); the other event kinds' records hold 0.0 there. `tools/wt_targets.py`
+writes them to `tools/wt_targets.tsv` (`--c` prints the initializer of the
+probe's `s_event_bl_target[]`; `tools/laps.py --check` compares the probe
+table with the tsv, the tsv's track pairs with PrgData and checks the order
+gold < silver < bronze).
+
+The co-op rule (`docs/design.md`): a Burning Lap event is played as a
+**1-lap online race**; at the finish each copy takes the race's best lap of
+**either** player (the smallest valid best lap, `car + 0x110C`, of the cars
+in the racer table) and maps it to a medal: gold 3 if <= the gold time,
+silver 2 if <= silver, bronze 1 if <= bronze, slower than bronze -> no
+medal (medal 0: nothing is staged, no credit, the event stays open for
+another try). The medal is written to the profile's pending fields (event,
+medal, kind 1) and the title's own evaluation does the unlock and the
+profile update. A Burning Lap event counts as **done** in the campaign with
+any medal (medal >= 1); Race / Face-Off events still need gold (3). The
+unlock gate (event open at the GO) and the medal order (-1 none < 1 < 2 < 3,
+never downgraded) are the same as for a Race. The journal's CREDIT line
+carries the credited medal (`b` = new medal); journal recovery and the
+cross-player pending credit stage that medal. On the side channel the host's
+`d[3] = 0` credit mask still carries only the Race / Face-Off credits
+(gold); every Burning Lap credit also goes as a `d[3] = 2` packet
+(`d[4]` = event, `d[5]` = medal 1..3). Lab override:
+`BO3_COOP_LAB_BLAP=<seconds>` replaces the race's best lap for the medal
+mapping. The host campaign step still puts the event's track, 1 lap and its
+car class (SERIES LOCK, below) into the lobby; the campaign card and the
+ticker list the Burning Lap events like any other manifest event.
+
+Offline validation (`tools/coop/wt_bl_run.sh <event>...`, ~3-5 min per
+event on the null backend; summary `runs/coop/wtbl-log.txt`): for each
+event X a fresh profile with every other event gold
+(`BO3_COOP_LAB_GOLD_ALL=X`) makes X the only event without a medal; the
+Crash Nav selects it with the presses in `tools/wt_bl_nav.txt` (the same
+map paths as `tools/wt_laps_nav.txt`; the BL events sit at `right` 0..7 on
+the region's map), and `tools/coop/wt_bl_scene.sh` plays X's own offline
+lap with the autopilot and presses A through the results until the title's
+offline result staging (`result leave: ... ebx(medal)=N`) and evaluation
+(`medals changed: X:-1>N`) show the medal the title itself gives for that
+lap time. Notes: the Special Event's car is the one the car select
+highlights (the first `pveh/<CLASS>/CARn.bgv` loaded: COMP, MSCL, CUPE,
+SPRT, SUPR or HSPC - HSPC are the Special cars, SERIES LOCK 7 RACE
+SPECIAL); for the HSPC cars the first A press on the car select can be lost
+while the car's audio banks load (`tracks/_EATrax*.xwb`), so
+`wt_bl_scene.sh` presses A again every ~120 flips until `crash1.rws` opens.
+All 16 events validated: the title's medal matched the `tools/wt_targets.tsv`
+bracket in 16/16 (the target floats are the title's own thresholds; bronze,
+silver and no-medal results were all seen, e.g. event 28 105.233 s ->
+bronze 1, event 5 89.267 s -> silver 2, event 7 100.850 s -> none).
+
+| event | region | track | class | targets gold/silver/bronze (s) | autopilot lap (s) | title medal |
+|---|---|---|---|---|---|---|
+| 1 | US | Downtown Southbound | SPRT | 63 / 70 / 90 | 81.000 | bronze 1 |
+| 2 | US | Waterfront Westbound | COMP | 116 / 132 / 160 | 140.783 | bronze 1 |
+| 5 | EU | Vineyard Northbound | MSCL | 80 / 90 / 105 | 89.267 | silver 2 |
+| 7 | AS | Dockside Northbound | SUPR | 73 / 80 / 88 | 100.850 | none |
+| 13 | EU | Alpine Northbound | CUPE | 95 / 105 / 120 | 135.467 | none |
+| 15 | EU | Coastal Dream Northbound | HSPC | 140 / 150 / 170 | 188.367 | none |
+| 17 | AS | Golden City Southbound | CUPE | 78 / 90 / 105 | 100.050 | bronze 1 |
+| 28 | US | Silver Lake Southbound | HSPC | 90 / 100 / 115 | 105.233 | bronze 1 |
+| 30 | EU | Winter City Eastbound | SPRT | 54 / 64 / 74 | 74.517 | none |
+| 32 | AS | Island Paradise Northbound | SPRT | 72 / 80 / 95 | 79.967 | silver 2 |
+| 38 | EU | Riviera Northbound | SPRT | 78 / 85 / 96 | 88.050 | bronze 1 |
+| 42 | AS | Tropical Drive Eastbound | HSPC | 230 / 245 / 260 | 273.317 | none |
+| 49 | US | Mountain Parkway Westbound | SUPR | 155 / 170 / 190 | 192.617 | none |
+| 51 | EU | Continental Run Westbound | HSPC | 120 / 135 / 150 | 162.000 | none |
+| 56 | US | Downtown Northbound | HSPC | 55 / 63 / 75 | 93.400 | none |
+| 69 | US | Waterfront Westbound | HSPC | 90 / 100 / 110 | 110.483 | none |
+
+All 16 Burning Lap events are measured now (46/46 in-scope events in
+`tools/wt_laps_measured.tsv`; `py -3 tools/laps.py --check
+takedawn/coop_campaign.txt` reports 0 mismatches, 46 measured lap counts,
+the probe series lock table 46 events checked against the measured classes
+and the Burning Lap target table 16 events checked against
+`tools/wt_targets.tsv`). The 16 rows were added to `coop_campaign.txt` in
+progression order (event 2 order 1 right after event 0, event 38 after
+event 37, the rest at orders 68..75 and 84..89), 46 lines in total.
+
+Online lab tests (two LAN copies, `RECOMP_ONLINE=lan`, the same harness as
+the campaign tests; fresh profile + `BO3_COOP_LAB_GOLD=0` on both copies,
+which opens events 1..3 - the raw fresh profile only has event 0 open):
+
+- `bash tools/coop/bl_medal_test.sh` (~22 minutes, run
+  `blmedal-20261227-211041`): the lab manifest
+  `tools/coop/lab_campaign_bl.txt` (event 2, Waterfront Westbound, 1 lap,
+  targets 116/132/160 s), `BO3_COOP_LAB_BLAP` and the forced finish. Part A,
+  best lap 125 s on both copies: both log `Burning Lap: event 2 best lap
+  125.000 s (lab override) (car 00000000, local place=1..2) targets
+  116.0/132.0/160.0 -> medal 2`, `credit: staged event 2 Burning Lap medal
+  2 (3 gold, 2 silver, 1 bronze) in pending fields`, `credit: after
+  evaluation: ... event medal -1 -> 2, open count=5`, the journals get
+  `CREDIT event=2 a=-1 b=2` and both autosave. Part B, best lap 200 s
+  (slower than bronze 160): both log `... -> medal 0` and `credit: event 2
+  (Burning Lap) best lap 200.000 s is slower than the bronze time 160.0 s:
+  no medal, no credit`; no `credit: after evaluation` line and no journal
+  CREDIT on either copy. PASS.
+- `bash tools/coop/bl_test.sh` (~20 minutes, run `bl-20261227-213201`): a
+  natural 1-lap online race (no forced finish, no override) on event 2. The
+  host applies the single candidate directly (`campaign flip=2890: host
+  next event 2 'Waterfront Westbound - Burning Lap (World Tour event 2)' ->
+  lobby request track 9F1D4000:C4BD587D laps 1 (offered track 0, w7
+  03000000 -> 01000200) series=2`, lobby-req `... 9F1D4000 ... 01000200
+  C4BD587D ...`); the guest takes the host-announced event 2. The guest
+  finished 1st (`FINISH: place=1/2 time=141.450 best=137.583 laps=1`), the
+  host 2nd (`FINISH: place=2/2 time=148.217 best=144.783 laps=1`); the
+  host's racer table carries the guest's car best lap 137.583 s (the remote
+  car's best lap is the guest's own value, exactly), so the host credits
+  through the other player's lap: both copies log `Burning Lap: event 2
+  best lap 137.583 s (car ..., local place=1|2) targets 116.0/132.0/160.0
+  -> medal 1`, `credit: staged event 2 Burning Lap medal 1 ...`, `event
+  medal -1 -> 1, open count=5` and autosave. PASS (bronze: 137.583 s is
+  between the silver 132 and bronze 160 times).
+
 ## Crash Nav crash: cause and fix (PR #212)
 
 Upstream PR: https://github.com/xenophobentx/takedawn/pull/212 (branch
@@ -1566,6 +1690,26 @@ Environment:
   - The unlock gate is exercised live in the event-14 gate run below: a
     fresh-profile guest (event locked at GO) is refused, the user-profile
     host is credited.
+- 2026-12-27: Burning Lap (Special Event) events implemented and verified:
+  - 16/16 events validated offline against the title's own medal
+    (`tools/coop/wt_bl_run.sh`, `runs/coop/wtbl-log.txt`): target times from
+    the tracks' Gamedata.bgd (`tools/wt_targets.tsv`), 1 lap, 1 racer,
+    classes and lap counts in `tools/wt_laps_measured.tsv`.
+  - `bl_medal_test.sh` (run `blmedal-20261227-211041`) PASS: best lap 125 s
+    -> silver 2 on both copies (journal CREDIT b=2, autosave); best lap
+    200 s -> no medal, no credit, no journal line.
+  - `bl_test.sh` (run `bl-20261227-213201`) PASS: natural 1-lap online race
+    on event 2 (Waterfront Westbound, 1 lap, COMPACT, `w7 01000200`); the
+    guest 1st (best lap 137.583 s), the host 2nd (own best 144.783 s); both
+    copies credited bronze 1 from the race's best lap of either player and
+    autosaved.
+  - Regression around the Burning Lap changes: `campaign_test` (run
+    `regression-20261227-184516`, the w7 grep updated to the SERIES LOCK
+    `02000200`), `event_sync_test` (the `td4_host.sh` CREATE GAME press now
+    verifies the online page cursor, a lost press is repeated),
+    `manual_announce_test` (the ticker grep updated to the progress suffix
+    `COOP E4 2L 1/3`) and `campaign_eu_test` PASS; earlier in
+    `regression-20261227-180418`.
 
 ## First-boot profile script
 
@@ -1578,29 +1722,33 @@ and is what `credit_test.sh` copies for the two copies.
 
 ## Still open
 
-- The campaign covers the 30 in-scope events: the 15 Race + 15 Face-Off
-  events (both 1st-place rule, `docs/design.md`). Out of scope (not in the
-  manifest, uncredited): Road Rage (14), Eliminator (6), Special Event /
-  Burning Lap (16) and the 7 Grand Prix (24 rounds) - their win rules would
-  need an online mode and tracking (takedowns, elimination, points, gold
-  time); see the table in design.md.
+- The campaign covers the 46 in-scope events: the 15 Race + 15 Face-Off
+  events (1st-place rule) and the 16 Special Event / Burning Lap events
+  (1-lap race, best lap of either player against the event's target times,
+  done with any medal; section "Burning Lap / Special Event events",
+  `docs/design.md`). Out of scope (not in the manifest, uncredited): Road
+  Rage (14), Eliminator (6) and the 7 Grand Prix (24 rounds) - their win
+  rules would need an online mode and tracking (takedowns, elimination,
+  points); see the table in design.md.
 - The World Tour events' own lap counts are not the track Gamedata defaults:
-  event 0's HUD shows LAP 1/2 while the track default is 3. All 30 in-scope
-  events are measured now (section "Measured World Tour lap counts",
-  `tools/wt_laps_measured.tsv`, `tools/coop/wt_laps_run.sh`), so
+  event 0's HUD shows LAP 1/2 while the track default is 3. All 46 in-scope
+  events are measured now (sections "Measured World Tour lap counts" and
+  "Burning Lap / Special Event events", `tools/wt_laps_measured.tsv`,
+  `tools/coop/wt_laps_run.sh`, `tools/coop/wt_bl_run.sh`), so
   `coop_campaign.txt` carries the event's own lap counts.
 - Disconnect-resilience: both halves are in place in the probe: the credit
   journal + recovery at boot (`journal_test.sh`) and the cross-player pending
   credit on the Takedawn side channel (`pending_test.sh`): an eligible guest
   killed at the GO gets event 4 when it returns to the host's lobby. The
-  campaign progression itself is the loaded profile's medals plus the
-  journal's CREDIT set (the campaign step picks the first open, not-gold
-  manifest event every lobby).
+  journal records the credited medal and the host sends each Burning Lap
+  credit as a `d[3] = 2` (event, medal) side packet. The campaign progression
+  itself is the loaded profile's medals plus the journal's CREDIT set (the
+  campaign step picks the first open, not-done manifest event every lobby).
 - Launch an online game with the career parameters beyond track, laps,
   mode and car class (event type: the online lobby's Single Race only plays
-  races; Road Rage / Eliminator / Burning Lap / GP rules are out of scope)
-  and a real in-game campaign UI (host picks event, guest joins, next
-  event). The car class is done: the host campaign step writes the event's
-  class into the lobby request's SERIES LOCK and the title asks players
-  whose car does not match to pick a car of that class.
+  races; Road Rage / Eliminator / GP rules are out of scope) and a real
+  in-game campaign UI (host picks event, guest joins, next event). The car
+  class is done: the host campaign step writes the event's class into the
+  lobby request's SERIES LOCK and the title asks players whose car does not
+  match to pick a car of that class.
 - Map event indexes to UI names/positions (GP rounds vs regular events).

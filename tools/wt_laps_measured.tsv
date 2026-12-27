@@ -1,4 +1,4 @@
-# Measured lap counts of the World Tour events' own races (offline World Tour
+﻿# Measured lap counts of the World Tour events' own races (offline World Tour
 # race started through the Crash Nav, measured on the coop build with
 # BO3_COOP_LAPLOG=1: the race module's lap count at the GO, car + 0x1394,
 # logged as "LAPLOG flip=... phase=2 total=N track=... place=...").
@@ -15,7 +15,19 @@
 # Northbound; 19/23 MSCL at Mountain Parkway Eastbound): with every other
 # event gold, the only non-gold event is the row the Select Event cursor
 # highlights. Batches: coop_wtlaps_us.log (USA), coop_wtlaps_eu.log (EU),
-# coop_wtlaps_as.log (Far East). All 30 in-scope events are listed here.
+# coop_wtlaps_as.log (Far East). All 30 Race / Face-Off events are listed
+# here.
+#
+# Burning Lap / Special Event events (f14 = 4) are measured by
+# tools/coop/wt_bl_run.sh (tools/coop/wt_bl_scene.sh: the same offline
+# Crash Nav start, then the autopilot lap to the results): the same LAPLOG
+# line gives the race's lap count (1) and track pair (1 racer), the car
+# select the class, and the title's own offline result staging
+# ("result leave: ... ebx(medal)=N") + evaluation ("medals changed:
+# <event>:-1>N") give the medal the title awards for the lap time, checked
+# against the event's target times (tools/wt_targets.tsv: gold 3 / silver 2
+# / bronze 1, none 0). All 16 Burning Lap events are listed here too
+# (summary lines in runs/coop/wtbl-log.txt).
 0	2	EA5D4000:C4BD58C9	Race	COMP	wtlaps-e0, HUD LAP 1/2 + LAPLOG
 4	2	C4E45000:C4BD58A3	Race	COMP	wtlaps-e4, HUD LAP 1/2 + LAPLOG
 6	1	9F445000:C4BD587D	Face-Off	COMP	wtlaps-e6, map right x3 -> Waterfront FACE-OFF
@@ -46,3 +58,19 @@
 64	1	69445000:50534190	Race	SUPR	wtlaps-e64
 65	1	691D4000:50534190	Race	SUPR	wtlaps-e65
 67	3	9F445000:505305F5	Face-Off	SUPR	wtlaps-e67
+1	1	C4BD4000:C4BD58A3	Burning Lap	SPRT	wtbl-e1, 81.000 s -> title medal 1 (bronze vs 70/90)
+2	1	9F1D4000:C4BD587D	Burning Lap	COMP	wtbl-e2, 140.783 s -> title medal 1 (bronze vs 132/160)
+5	1	8FFD4000:67E5FECC	Burning Lap	MSCL	wtbl-e5, 89.267 s -> title medal 2 (silver vs 80/90)
+7	1	C4BD4000:5053061B	Burning Lap	SUPR	wtbl-e7, 100.850 s -> title medal 0 (slower than bronze 88)
+13	1	44BD4000:67E5FE80	Burning Lap	HSPC	wtbl-e13, 135.467 s -> title medal 0 (slower than bronze 120)
+15	1	0EBD4000:67E63A1B	Burning Lap	HSPC	wtbl-e15, 188.367 s -> title medal 0 (slower than bronze 170)
+17	1	9F1D4000:505305F5	Burning Lap	CUPE	wtbl-e17, 100.050 s -> title medal 1 (bronze vs 90/105)
+28	1	EA5D4000:C4BD58C9	Burning Lap	HSPC	wtbl-e28, 105.233 s -> title medal 1 (bronze vs 100/115)
+30	1	1F1D4000:67E5FE5A	Burning Lap	SPRT	wtbl-e30, 74.517 s -> title medal 0 (slower than bronze 74)
+32	1	EA5D4000:50530641	Burning Lap	SPRT	wtbl-e32, 79.967 s -> title medal 2 (silver vs 72/80)
+38	1	6A5D4000:67E5FEA6	Burning Lap	SPRT	wtbl-e38, 88.050 s -> title medal 1 (bronze vs 85/96)
+42	1	691D4000:50534190	Burning Lap	HSPC	wtbl-e42, 273.317 s -> title medal 0 (slower than bronze 260)
+49	1	31E45000:C4BDA620	Burning Lap	SUPR	wtbl-e49, 192.617 s -> title medal 0 (slower than bronze 190)
+51	1	B1E45000:67E64BFC	Burning Lap	HSPC	wtbl-e51, 162.000 s -> title medal 0 (slower than bronze 150)
+56	1	C4E45000:C4BD58A3	Burning Lap	HSPC	wtbl-e56, 93.400 s -> title medal 0 (slower than bronze 75)
+69	1	9F1D4000:C4BD587D	Burning Lap	HSPC	wtbl-e69, 110.483 s -> title medal 0 (slower than bronze 110)

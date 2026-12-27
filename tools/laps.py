@@ -13,7 +13,7 @@ key's second dword (the name hash):
   f14 == 0, key B >> 16 == 0x13CD -> Face-Off    (15 regular events)
   f14 == 1                        -> Eliminator  (6)
   f14 == 3                        -> Road Rage   (14)
-  f14 == 4                        -> Special Event / Burning Lap (16)
+  f14 == 4                        -> Burning Lap (16; Special Event)
 
 The 15 0x135D events are exactly the 15 Race events of the Burnout 3 World
 Tour (Compact Silver Lake / Downtown, Muscle Downtown / Lakeside Getaway /
@@ -24,8 +24,16 @@ table.  The 15 0x13CD events are the Face-Offs (1-on-1 races for a car),
 which follow the same 1st-place win rule (docs/design.md).  Grand Prix
 events are the 7 GP markers (GP round tables).
 
-The campaign manifest (coop_campaign.txt) lists the 30 in-scope events:
-the 15 Race and the 15 Face-Off events, in progression order.
+The 16 f14 == 4 events are the Burning Lap / Special Event time trials: one
+lap, medal by lap time.  Their gold / silver / bronze target times are in
+tools/wt_targets.tsv (tools/wt_targets.py, read from the tracks'
+Gamedata.bgd event records) and in the coop probe's s_event_bl_target table
+(checked against the tsv by --check).  In co-op a Burning Lap event is a
+1-lap race credited with the medal of the best lap of either player.
+
+The campaign manifest (coop_campaign.txt) lists the 46 in-scope events: the
+15 Race, the 15 Face-Off and the 16 Burning Lap events, in progression
+order.
 
 Lap counts
 ----------
@@ -130,32 +138,54 @@ def event_kind(r):
         if hi == FACEOFF_KEY16:
             return "Face-Off"
         return f"f0/{hi:04X}"
-    return {1: "Eliminator", 3: "Road Rage", 4: "Special/Burning Lap"}.get(r["f14"], f"f{r['f14']}")
+    return {1: "Eliminator", 3: "Road Rage", 4: "Burning Lap"}.get(r["f14"], f"f{r['f14']}")
 
 
-CAMPAIGN_KINDS = ("Race", "Face-Off")
+CAMPAIGN_KINDS = ("Race", "Face-Off", "Burning Lap")
 
 
 def campaign_events():
     """[(order, event index, kind, tlist index, folder, laps)] in progression order
 
     laps is the measured World Tour lap count (tools/wt_laps_measured.tsv)
-    when there is one, else the track's Gamedata default."""
+    when there is one, else the track's Gamedata default; a Burning Lap
+    event (a Special Event time trial) is 1 lap until measured."""
     laps = read_laps()
     measured = read_measured()
     pm = trackmap.pair_to_folder()
     p2i = {p: i for i, p in enumerate(trackmap.tlist_pairs())}
     rows = [r for r in eventmap.build_map() if event_kind(r) in CAMPAIGN_KINDS]
-    rows.sort(key=lambda r: r["order"])
+    rows.sort(key=lambda r: (r["order"], r["idx"]))
     out = []
     for r in rows:
         pair = (r["ta"], r["tb"])
         folder = pm.get(pair, "?")
         ti = p2i.get(pair, -1)
         tlap = laps.get(ti, ("?", 0))[1]
+        kind = event_kind(r)
+        if kind == "Burning Lap":
+            tlap = 1
         m = measured.get(r["idx"])
         eff = m["laps"] if m else tlap
-        out.append((r["order"], r["idx"], event_kind(r), ti, folder, eff))
+        out.append((r["order"], r["idx"], kind, ti, folder, eff))
+    return out
+
+
+def read_targets():
+    """event -> (gold, silver, bronze, track pair) from tools/wt_targets.tsv."""
+    path = os.path.join(HERE, "wt_targets.tsv")
+    out = {}
+    if not os.path.exists(path):
+        return out
+    with open(path, encoding="utf-8") as f:
+        for line in f:
+            s = line.strip()
+            if not s or s.startswith("#"):
+                continue
+            p = s.split("\t")
+            if len(p) < 5:
+                continue
+            out[int(p[0])] = (float(p[1]), float(p[2]), float(p[3]), p[4])
     return out
 
 
@@ -200,7 +230,8 @@ def check(manifest):
                 print(f"event {idx}: not an in-scope World Tour event ({kinds.get(idx, '?')})")
                 bad += 1
             elif want[idx][1] != laps:
-                src = "measured" if idx in measured else "the track Gamedata"
+                src = ("measured" if idx in measured else
+                       "the Burning Lap default" if want[idx][0] == "Burning Lap" else "the track Gamedata")
                 print(f"event {idx}: manifest has {laps} lap(s), {want[idx][1]} from {src}")
                 bad += 1
     for idx in sorted(set(want) - seen):
@@ -219,7 +250,8 @@ def check(manifest):
             tbl = {}
             for ev, val in re.findall(r"\[(\d+)\]\s*=\s*(\d+)", m.group(1)):
                 tbl[int(ev)] = int(val)
-            lock_of = {"COMP": 2, "MSCL": 3, "CUPE": 4, "SPRT": 5, "SUPR": 6}
+            # HSPC = the Special Events' Special cars -> RACE SPECIAL (7)
+            lock_of = {"COMP": 2, "MSCL": 3, "CUPE": 4, "SPRT": 5, "SUPR": 6, "HSPC": 7}
             for ev, mrec in sorted(measured.items()):
                 want_lock = lock_of.get(mrec["cls"], 0)
                 got = tbl.get(ev, 0)
@@ -230,9 +262,45 @@ def check(manifest):
                 print(f"probe series lock: event {ev} set to {tbl[ev]} but not in the measured table")
                 bad += 1
             print(f"probe series lock table: {len(tbl)} event(s) checked against the measured classes")
+        # the coop probe's Burning Lap target table (gold / silver / bronze
+        # lap times in seconds per event) against tools/wt_targets.tsv
+        m = re.search(r"s_event_bl_target\s*(?:\[[^\]]*\])+\s*=\s*\{(.*?)\};", src, re.S)
+        tgt = read_targets()
+        if not m:
+            print("probe Burning Lap target table s_event_bl_target: missing")
+            bad += 1
+        else:
+            bl = {}
+            for ev, g, s, b in re.findall(
+                    r"\[(\d+)\]\s*=\s*\{\s*([0-9.]+)f?\s*,\s*([0-9.]+)f?\s*,\s*([0-9.]+)f?\s*\}",
+                    m.group(1)):
+                bl[int(ev)] = (float(g), float(s), float(b))
+            for ev, (g, s, b, pair) in sorted(tgt.items()):
+                if ev not in want or want[ev][0] != "Burning Lap":
+                    print(f"probe Burning Lap targets: event {ev} is not an in-scope Burning Lap event")
+                    bad += 1
+                    continue
+                r = rows[ev]
+                tpair = f"{r['ta']:08X}:{r['tb']:08X}"
+                if pair.upper() != tpair:
+                    print(f"probe Burning Lap targets: event {ev} track {pair} does not match {tpair}")
+                    bad += 1
+                if not (g < s < b):
+                    print(f"probe Burning Lap targets: event {ev} targets {g}/{s}/{b} are not ascending")
+                    bad += 1
+                got = bl.get(ev)
+                if got is None or any(abs(got[k] - v) > 0.05 for k, v in enumerate((g, s, b))):
+                    print(f"probe Burning Lap targets: event {ev} has {got}, targets file wants {g}/{s}/{b}")
+                    bad += 1
+            for ev in sorted(set(bl) - set(tgt)):
+                print(f"probe Burning Lap targets: event {ev} set but not in tools/wt_targets.tsv")
+                bad += 1
+            print(f"probe Burning Lap target table: {len(bl)} event(s) checked against tools/wt_targets.tsv")
     n_meas = sum(1 for idx in want if idx in measured)
-    print(f"{manifest}: {n} event line(s), {bad} mismatch(es), {len(want)} in-scope events (Race + Face-Off), "
-          f"{n_meas} measured lap count(s), {len(want) - n_meas} track default(s)")
+    n_bl = sum(1 for idx in want if want[idx][0] == "Burning Lap")
+    print(f"{manifest}: {n} event line(s), {bad} mismatch(es), {len(want)} in-scope events "
+          f"(Race + Face-Off + Burning Lap, {n_bl} Burning Lap), "
+          f"{n_meas} measured lap count(s), {len(want) - n_meas} default(s)")
     return 1 if bad else 0
 
 
@@ -248,8 +316,8 @@ def main(argv):
     print()
     print("order  event  kind       tlist  folder      laps  source")
     for order, idx, kind, ti, folder, n in campaign_events():
-        src = "measured" if idx in measured else "gamedata"
-        print(f"{order:5d}  {idx:5d}  {kind:<9}  {ti:5d}  {folder:<10}  {n:4d}  {src}")
+        src = "measured" if idx in measured else ("burning-lap 1" if kind == "Burning Lap" else "gamedata")
+        print(f"{order:5d}  {idx:5d}  {kind:<11}  {ti:5d}  {folder:<10}  {n:4d}  {src}")
     print()
     counts = {}
     for r in eventmap.build_map():
