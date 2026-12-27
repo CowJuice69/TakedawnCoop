@@ -228,6 +228,16 @@ EVENT` (the host announces it on the side channel, `d[4]=0xFF`); with every
 manifest event gold (`BO3_COOP_LAB_GOLD_ALL=1`) the host lobby shows `COOP
 ALL DONE`.
 
+`bash tools/coop/quickplay_campaign_test.sh` (~10 minutes) checks QUICK PLAY
+lobbies (no game code), where Takedawn's random track vote would otherwise
+replace the campaign's track after 15 s: with the campaign step on, `vote.c`
+asks `bo3_coop_probe_vote_block()` and skips the vote (`[VOTE] the co-op
+campaign owns the lobby's track: no vote in this game`), the title's own
+quick play countdown starts the race, and the race is the campaign event
+(fresh profile + `BO3_COOP_LAB_GOLD=0,1,2,3`: event 4 Downtown Northbound,
+2 laps, COMPACT, `w7 02000200`, both copies credit and autosave). With
+`BO3_COOP_HOST_NEXT=0` (lab manual track pick) the vote still runs.
+
 `bash tools/coop/late_winner_test.sh` (~10 minutes) checks the finish
 order: the guest (forced 2nd) crosses the line 600 flips before the host
 (forced 1st) and credits event 4 at once (the title's place sorter makes the

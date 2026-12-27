@@ -87,6 +87,11 @@ and the local campaign progress appended when it fits
 (`... - COOP E14 1L 12/30`), or `COOP ALL DONE` / `COOP NO OPEN EVENT` when
 the host's campaign step has no next event (announced to the guest too).
 
+In QUICK PLAY games (no code) the co-op campaign step owns the lobby's
+track: Takedawn's random track vote is skipped (`bo3_coop_probe_vote_block`)
+so it cannot replace the event's track; the quick play countdown starts the
+race as usual. Coded CREATE GAME lobbies never had the vote.
+
 ## What already works (first prototype, 2026-12-25)
 
 - Two-copy LAN lab (`docs/lab.md`).

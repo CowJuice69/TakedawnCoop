@@ -885,6 +885,40 @@ is not announced as that event.
   events gold)`, ticker `CODE TPCSY - HOST: PRESS START WHEN READY - COOP
   ALL DONE`.
 
+### QUICK PLAY lobbies: the track vote stays off while the campaign step owns the track (2026-12-27)
+
+In a QUICK PLAY-made game (`quickplay.c` `bo3_quickplay_lobby_frame`, host
+copy only) Takedawn's track vote runs once two players are in the lobby and
+ready (`vote.c` `bo3_vote_host_frame`): the title's question box offers
+random tracks, the winner's track is written into the lobby request after
+15 s (`host_apply`) and the vote replaces the quick play countdown until then
+("the track vote replaces the countdown in these games"). With the co-op
+mod's host campaign step on (default), the campaign step had already written
+the event's track/laps/class, and a vote would then replace the track with a
+random one (while laps and the series lock stayed the campaign's), leaving a
+race the manifest could not credit.
+
+Fix: `bo3_vote_host_frame` asks `bo3_coop_probe_vote_block()` (coop_probe.c)
+before it starts a vote; it returns 1 when the mod is on and the host
+campaign step is on (`BO3_COOP_HOST_NEXT` not 0). Then the vote sets
+`s_novote` with `[VOTE] the co-op campaign owns the lobby's track: no vote in
+this game` and returns -1, so `quickplay.c` runs its own countdown and the
+race is the campaign event. With the mod off or `BO3_COOP_HOST_NEXT=0` (lab
+manual track) the vote runs as before (`credit_test.sh` and the early
+`credit-*` runs show `[VOTE] host: round ...`).
+
+`bash tools/coop/quickplay_campaign_test.sh` PASS
+(`runs/coop/quickcamp-20261227-104704`): QUICK PLAY (no game code), fresh
+profile + `BO3_COOP_LAB_GOLD=0,1,2,3`, default manifest: host `[VOTE] the
+co-op campaign owns the lobby's track: no vote in this game` (no `[VOTE]
+host: round`, no vote box), `campaign flip=2611: host next event 4 'Downtown
+Northbound - Race (World Tour event 4)' ... laps 2 ... -> 02000200)
+series=2`, `lobby-req ... C4E45000 ... 02000200 C4BD58A3`, ticker `HOST:
+PRESS START WHEN READY - COOP E4 2L 1/30` then `STARTING IN 4 S ...`; guest
+`announced campaign event 4 (2 lap(s))`, ticker `WAITING FOR THE HOST - COOP
+E4 2L 1/30`; race armed as event 4 on both copies, both credited event 4
+(-1 -> 3, open count 9) and autosaved.
+
 ## Campaign manifest: the 15 Race events, track names and laps
 
 Track names come from two places, both matching: the title's own lobby
