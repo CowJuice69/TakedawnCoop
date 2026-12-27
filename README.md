@@ -56,14 +56,13 @@ can reliably type the code and join a coded CREATE GAME.
 
 `bash tools/coop/credit_event_test.sh` runs the whole second-event lab:
 coded host -> host_options.py picks the event's track and laps in Options ->
-guest joins with the code -> forced 1st/2nd -> credit check. Two lab setups
-have printed PASS:
-
-- **World Tour Race event 4** (fresh profile + `BO3_COOP_LAB_GOLD=0,1,2,3`
-  so event 4 is open with no medal, + `BO3_COOP_LAB_TRACK=3` so the lobby
-  offers its track US/C2_V2): both copies credit event 4 (-1 -> 3);
-  `SAVE_HOST=SAVE_GUEST=../build/coop/saves-fresh-ref HOST_GOLD=0,1,2,3
-  GUEST_GOLD=0,1,2,3 LAB_TRACK=3 EVENT=4 TRACK=C4E45000:C4BD58A3 LAPS=3`.
+guest joins with the code -> forced 1st/2nd -> credit check. The defaults are
+the **World Tour Race event 4** setup: fresh profile (`saves-fresh-ref`) with
+`HOST_GOLD=GUEST_GOLD=0,1,2,3` so event 4 is open with no medal,
+`LAB_TRACK=3` so the Options page offers its track `C4E45000:C4BD58A3`,
+`LAPS=3` (matching `coop_campaign.txt`), `EVENT=4`; the
+host's manual pick for the lobby request announces event 4 and both copies
+credit it (-1 -> 3). Another lab setup has printed PASS:
 - **Event 14** (lab target, type field 3) on the user profile
   (`build/td3/saves-ref`) with
   `EVENT=14 TRACK=C4E45000:C4BD58A3 LAPS=1
@@ -133,6 +132,13 @@ with the same track pair or laps comes first); `bash tools/coop/event_pick_test.
 `bash tools/coop/campaign_full_test.sh` (~13 minutes) runs two races in one
 session with the default manifest (event 4 Downtown Northbound 3 laps, then
 event 6 Waterfront Eastbound 3 laps, both copies crediting both).
+When the host picks the track by hand (`BO3_COOP_HOST_NEXT=0`), the mod now
+also picks the manifest event for the lobby's track pair and lap count
+(preferring the first line open and below gold on the host) and announces
+it, so the guest takes the same event even when a track pair has several
+manifest lines; `bash tools/coop/manual_announce_test.sh` (~10 minutes)
+checks this with the same-pair, same-laps decoy manifest
+(`lab_campaign_dup.txt`).
 `bash tools/coop/campaign_eu_test.sh` (~11 minutes) stages the US events gold
 (lab) so the campaign advances to EU event 24 Winter City Eastbound (3 laps)
 and both copies credit it; `bash tools/coop/campaign_asia_test.sh` (~10
@@ -170,7 +176,11 @@ medal -1 -> 3`, `CREDIT event=4` in its journal).
 
 ## Quick test (Git Bash, from `takedawn/`)
 
-Close any running Takedawn/burnout3 first, then:
+Close any running Takedawn/burnout3 first, and wait ~15 s after a previous
+run before starting the next one: a join started a few seconds after another
+run's copies were killed can stall at `FAIL: no '[NET] lobby line' in the
+log after 60s` (the scratch LAN lab's ports/sockets not settled yet); just
+run it again.
 
 ```bash
 bash tools/coop/credit_test.sh
@@ -186,7 +196,7 @@ For debugging, the interesting lines are:
 ```
 [COOP] campaign manifest 'coop_campaign.txt': 30 event(s)
 [COOP] race arm flip=...: campaign event 0 'Silver Lake Southbound - Race (World Tour event 0)' matched track EA5D4000:C4BD58C9 laps 3 ... [snapshot at GO]   (host)
-[COOP] race arm flip=...: campaign event 0 '...' matched track EA5D4000:C4BD58C9 laps unknown [snapshot at GO]   (guest)
+[COOP] race arm flip=...: host-announced campaign event 0 '...' matched track EA5D4000:C4BD58C9 laps 3 ... [snapshot at GO]   (guest)
 [COOP] racers go+180 ... car=... phase=2 place=... (host and guest cars)
 [COOP] FINISH: place=1/2 ...            (host)
 [COOP] FINISH: place=2/2 ...            (guest)

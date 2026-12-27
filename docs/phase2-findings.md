@@ -876,11 +876,76 @@ Checks:
 - With the full manifest, a track pair can appear on several Race events
   (e.g. 10/21 Lakeside Getaway Northbound, 18 Kings Of The Road Westbound,
   19/23 Mountain Parkway Eastbound; also duplicated pairs in EU/Asia). The
-  host's campaign step keeps its chosen event (`s_camp_last_ev`) so it
-  credits the right one; the guest learns the event from the host's
-  announcement. Only a host that picks the track by hand with
-  `BO3_COOP_HOST_NEXT=0` falls back to the first manifest line with the
-  matching pair+laps on both sides.
+  host's campaign step keeps its chosen event (`s_camp_last_ev`) and
+  announces it; a host that picks the track by hand (`BO3_COOP_HOST_NEXT=0`)
+  now also picks and announces its event from the lobby request (see the
+  manual-pick note below).
+
+### Manual track pick: the host announces its event too (run manual-20261226-225622)
+
+When the host is in a game lobby and its campaign step did not apply an
+event for this lobby (host picked the track/laps by hand with
+`BO3_COOP_HOST_NEXT=0`, or the step found no next campaign event), the mod
+now takes the manifest event for the lobby request's track pair and lap
+count itself (`cp_manual_pick`): among the manifest lines with that pair and
+lap count it prefers the first one that is open in the host's profile and
+below gold, else the first matching line (what the GO fallback did before).
+It logs `credit sync flip=N: host manual lobby track TA:TB laps L ->
+campaign event E 'name'` when that choice changes, announces it on the side
+channel like the campaign event (`host announcing campaign event E (L
+lap(s))`), shows it in the lobby ticker (`... - COOP E4 2L` on the host,
+`... - COOP E4 2L` on the guest) and at the GO the host takes that event
+(`race arm ... campaign event E ...`) while the guest takes the
+announcement (`race arm ... host-announced campaign event E ... laps L`).
+
+`bash tools/coop/manual_announce_test.sh` (fresh + `BO3_COOP_LAB_GOLD=0,1,2,3`,
+`BO3_COOP_HOST_NEXT=0`, `tools/coop/lab_campaign_dup.txt` with locked decoy
+event 14 at 2 laps listed before event 4 at 2 laps on
+`C4E45000:C4BD58A3`; the host sets track `C4E45000:C4BD58A3`, 2 laps in the
+Options page with `host_options.py`) PASS (`runs/coop/manual-20261226-225622`):
+`host manual lobby track C4E45000:C4BD58A3 laps 2 -> campaign event 4
+'US/C2_V2 - Race (World Tour event 4)'`, host `host announcing campaign
+event 4 (2 lap(s))`, host ticker `... - COOP E4 2L`; GO host `campaign
+event 4 ... matched track C4E45000:C4BD58A3 laps 2 (open=1 old medal=-1)`,
+guest `host-announced campaign event 4 ... laps 2 (open=1 old medal=-1)`;
+both credit event 4 (`-1 -> 3`, open 7 -> 9), autosave; no
+`medals changed: 14`, no unlock-gate refusal on the guest. (Without the
+manual pick/announcement the guest would have matched the manifest's first
+line with that pair, the locked event 14, and its gate would have refused.)
+Note: after the race, the stay flow re-makes the lobby with the same
+settings; with event 4 now gold and event 14 still locked the manual pick
+falls back to the first matching line and the ticker shows `COOP E14 2L` —
+harmless for the test, and the same fallback the GO used before.
+
+Regression after the change (all with the rebuilt `coop_probe.c`):
+`credit_event_test.sh` PASS (`runs/coop/event-20261226-233658`, host
+`campaign event 4 ... laps 3`, guest `host-announced campaign event 4 ...
+laps 3`, both credit, `PASS: event 4 credited as expected`),
+`late_winner_test.sh` PASS (`runs/coop/late-20261226-235937`, guest
+`host-announced campaign event 4 ... laps 3`, guest credits first at gap 1
+flip, host credits later), `event_sync_test.sh` PASS
+(`runs/coop/eventsync-20261227-003036`, campaign-step event 4 (2 laps) over
+the same-pair decoy event 14, unchanged).
+
+Tests with `BO3_COOP_HOST_NEXT=0` that asserted the guest's old
+`campaign event ... laps unknown` line now expect `host-announced campaign
+event ... laps N` (`credit_event_test.sh`, `late_winner_test.sh`).
+`credit_event_test.sh` defaults to the fresh-profile event 4 setup
+(`saves-fresh-ref`, `HOST_GOLD=GUEST_GOLD=0,1,2,3`, `LAPS=3`; the old
+`build/td3/saves-ref` user profile already has gold on event 4, so that
+default could only log `GOLD event=4`), and the test scripts' host-boot
+waits are 360 s (a user-profile host boot took 261 s once and hit the old
+210 s limit).
+
+Lab flake note: three runs launched within seconds of a previous run's
+copies being stopped stalled at the join (`FAIL: no '[NET] lobby line' in
+the log after 60s`): twice the guest's lobby record showed it in the game
+but the host's lobby log then dropped it (`game 1: 1 player(s)`) and the
+guest stayed at lobby state 0x00; once the host's own lobby line never came
+(no ticker/credit sync either). Rerunning the same script ~15 s later with
+no `burnout3` alive passed every time; README now says to leave ~15 s
+between lab runs. These were not caused by the mod (the stalled copies show
+no `[COOP]` activity beyond the lobby entry).
 
 ### The host keeps its campaign-step event (run pick-20261226-185643)
 
