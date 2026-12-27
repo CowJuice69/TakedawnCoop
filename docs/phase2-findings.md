@@ -1710,6 +1710,16 @@ Environment:
     `manual_announce_test` (the ticker grep updated to the progress suffix
     `COOP E4 2L 1/3`) and `campaign_eu_test` PASS; earlier in
     `regression-20261227-180418`.
+  - The 46-event manifest in the campaign tests (`regression-20261227-215352`):
+    `campaign_ui_test` PASS (now with the lab manifest
+    `lab_campaign_auto.txt`: the default manifest's Burning Lap events 1 and
+    2 are open in a fresh profile) and `campaign_eu_test` PASS (US events
+    gold -> first open, not-done manifest event is still 24);
+    `campaign_card_test` PASS in `regression-20261227-222733` (run
+    `card-20261227-222733`): with fresh + `BO3_COOP_LAB_GOLD=0,1,2,3` the
+    manifest has events 0, 1 and 2 gold, so the heading is `CO-OP WORLD TOUR
+    3/46 - CHOOSE EVENT`; rows E4 / E6 / E8, Down+A picks event 6 (`w7
+    01000200`), timeout picks event 4 (`w7 02000200`).
 
 ## First-boot profile script
 
