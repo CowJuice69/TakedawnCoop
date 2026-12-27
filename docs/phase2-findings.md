@@ -924,15 +924,65 @@ lets the host set any lap count; the manifest uses these track defaults.
 
 The World Tour Race events' own laps are assumed to be the track defaults.
 Read directly, they could differ by car class (the Burnout Wiki says a
-short track such as Downtown can have 2 laps in Muscle but 3 in Sports). A
-World Tour HUD check is blocked: the offline Crash Nav crashes in this
-build/environment - `tools/coop/wt_race_scene.sh` (main menu > Crash Nav >
-USA > Silver Lake > RACE > car -> race) in `runs/coop/wtlaps-scene`, and the
-earlier `wt1` run, died with `FAIL: game exited`; the crash report is
-`saves/crash/20261227-004906-crash/report.txt` (exception 0xC0000005,
-guest read at 0x78F285CB, host backtrace exe+0x8754AB, guest stack
-sub_001544C0 / sub_00153E50 / sub_0013EF40). Single Event races are stable
-(above).
+short track such as Downtown can have 2 laps in Muscle but 3 in Sports).
+The offline Crash Nav that blocked the HUD check is now fixed (next
+section); the World Tour event 0 race is reachable again.
+
+## Crash Nav crash: cause and fix (PR #212)
+
+Upstream PR: https://github.com/xenophobentx/takedawn/pull/212 (branch
+`fix/soundstream-wbnd` on the fork `CowJuice69/takedawn-fix`, commits
+`c50fe09` + `6a6082e`; the coop branch of the fork has the same fix at
+`9007f71`).
+
+- **Symptom**: going into the World Tour through the offline Crash Nav
+  (`tools/coop/wt_race_scene.sh`: main menu > Crash Nav > USA > Silver Lake
+  > RACE > car -> race) sometimes crashed with `0xC0000005`, guest read at
+  0x78F285CB (host 0x1BC6385CB), `eax=78F285AB ecx=F8C343AB esi=802F4200
+  edi=0040B584`; guest stack sub_001544C0+0x138 <- sub_00153E50+0xB3 <-
+  sub_0013EF40+0xCF (the frontend sound-bank streamer). Crash report of the
+  first run: `saves/crash/20261227-004906-crash/report.txt`.
+- **Where**: `sub_001CE500`, state 2 (header parse):
+  `esi = MEM32(slot+0x250); ecx = MEM32(esi+8); eax = ecx+esi; ecx =
+  MEM32(eax+0x20)`. It read `0xF8C343AB` at 0x802F4208 instead of the WBND
+  chunk-table offset 0x28 and formed 0x802F4200 + 0xF8C343AB = 0x78F285AB.
+- **Why**: the streamer slots (pool 0x40B318, 0x26C bytes each: state +0x24,
+  name +0x11C, file +0x244, 2048-byte header buffer +0x250) have adjacent
+  buffers (slot0 0x80273200, slot1 0x802F4200). The music streamer writes its
+  output at its own slot's buffer end = the next slot's buffer start (with
+  slot 1 idle its words at 0x802F4200 changed about every 170 flips). The
+  header read (flip 3188: `[READ] from=0x1D1061 buf=0x802F4200 want=2048 got=2048
+  57 42 4E 44` = "WBND") was good; one of those writes landed before the parse
+  on the next frame (flip 3189) and the parser took PCM bytes as the offset.
+  Timing-dependent: another run of the same route got through.
+- **Fix** (`src/game/soundstream.c/.h` + wrapper around `sub_001CE500` in
+  `recomp_manual.c`, PAL twins `sub_001CE820` / `sub_001CE8C0` derived from
+  the +0x320 / +0x3C0 shifts around it, not verified with PAL XBEs): on state
+  2 only, before the title's pump, the slot's buffer is compared with the
+  first 2048 bytes of the bank named at `slot+0x11C` ("D:\<name>", via
+  `xbox_translate_path`); when the header was overwritten the disk header is
+  copied back. Other states, non-WBND files and unreadable names are left
+  untouched. Lab switch `BO3_SNDSTREAM_LAB=1` writes the crash value over the
+  header offset once to exercise the restore.
+- **Verified** (Windows x64, headless, `RECOMP_HEADLESS=1
+  RECOMP_PB_BACKEND=metal`, fresh profile):
+  - `tools/coop/sndstream_lab_scene.sh` (~1 min) with `BO3_SNDSTREAM_LAB=1`:
+    `runs/coop/sndstream-lab` (fork/PR build) and
+    `runs/coop/sndstream-lab` logs show `[SND] lab: clobbered the header offset
+    at 80273200` and `[SND] stream slot 0040B318 ('tracks\_EATrax0.xwb'): the
+    WBND header was overwritten before the parse; header restored from the
+    file`, game continues (without the restore the parser faults).
+  - `tools/coop/wt_race_scene.sh` with `BO3_SNDSTREAM_LAB=1` and the fix
+    (`runs/coop/wtlaps-lab`): Crash Nav > USA > Silver Lake > RACE > car ->
+    race in play (autopilot engaged) in 696 s, no crash.
+  - `tools/coop/wt_race_scene.sh` normal with the fix, CAPTURE=1
+    (`runs/coop/wtlaps-fixed`): same route; `race_hud` frame captured.
+  - `py -3 -m tools.region.check`: the two missing `sub_001CE500` twin errors
+    are gone (91 pre-existing problems remain on the 0.3.1 base).
+- **Still open**: PAL/PAL-ENSV builds need their own XBEs to confirm the twin
+  addresses (`py -3 -m tools.region.xbemap ... 0x1CE500`); the World Tour
+  Race events' own lap counts (by class) still to confirm from the event 0
+  HUD frame.
 
 `py -3 tools/laps.py --check takedawn/coop_campaign.txt` prints
 `30 event line(s), 0 mismatch(es), 30 in-scope events (Race + Face-Off)`;

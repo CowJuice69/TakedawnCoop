@@ -144,7 +144,17 @@ Dream, Tropical Drive - and 1 for the point-to-point tracks - Kings Of The
 Road, Mountain Parkway, Alpine Expressway, Continental Run); an offline
 Single Event race on Continental Run Eastbound shows `LAP 1/1` in its HUD
 (`tools/coop/single_laps_scene.sh`). `py -3 tools/laps.py --check
-takedawn/coop_campaign.txt` checks the manifest. At the GO the host keeps the
+takedawn/coop_campaign.txt` checks the manifest.
+
+The offline **Crash Nav crash** (access violation in the sound streamer when
+the music streamer overwrote a slot's WBND bank header between the header
+read and its parse) is fixed in the fork (`src/game/soundstream.c` wrapping
+`sub_001CE500`; restores the header from the bank file before the parse) and
+submitted upstream as PR https://github.com/xenophobentx/takedawn/pull/212.
+`bash tools/coop/sndstream_lab_scene.sh` (~1 minute, `BO3_SNDSTREAM_LAB=1`)
+checks the restore; `tools/coop/wt_race_scene.sh` walks main menu > Crash Nav
+> USA > Silver Lake > RACE > car into the offline World Tour race. See
+`docs/phase2-findings.md` "Crash Nav crash: cause and fix". At the GO the host keeps the
 event its campaign step applied (even when a manifest line with the same
 track pair or laps comes first); `bash tools/coop/event_pick_test.sh` (~9
 minutes) checks that with a decoy (`lab_campaign_dup.txt`), and
