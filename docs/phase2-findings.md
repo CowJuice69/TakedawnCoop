@@ -322,10 +322,12 @@ With a fresh profile (`saves-fresh-ref`), the normal World Tour screens
 - Select Car: `SELECT A COMPACT`, `COMPACT TYPE 1` (first car).
 - After choosing the car the track pair global (`0x463BD8/DC`) becomes
   `EA5D4000:C4BD58C9` at flow `0x120` -- the same pair the online Quick Play
-  Single Race uses on `Silver Lake Southbound` (`US/C3_V1`), with 3 laps
-  by default. So the current online credit race is the same track and mode
-  as World Tour event 0. Its own lap count and exact class are assumed to be
-  3 laps and Compact (not yet confirmed by finishing a natural career race).
+  Single Race uses on `Silver Lake Southbound` (`US/C3_V1`). So the current
+  online credit race is the same track and mode as World Tour event 0. Its
+  lap count is 3 (the track's Gamedata default; the offline Single Event race
+  uses the track default, confirmed on a point-to-point track) and its class
+  is Compact (the Select Car screen said SELECT A COMPACT); the World Tour
+  race's own laps could differ by class, not confirmed.
 
 `coop_campaign.txt` (repo root; `BO3_COOP_CAMPAIGN` overrides its path) lists
 campaign events, one per line:
@@ -781,7 +783,7 @@ frame's bottom line reads `...own Northbound - 1 Lap - No series lock` /
 frame `host/burst-tk/fb_flip_05499.png`): `PASS: both lobbies show the
 campaign event in the ticker ('... - COOP E14 1L').`
 
-## Campaign manifest: all 30 Race events with their track names
+## Campaign manifest: the 15 Race events, track names and laps
 
 Track names come from two places, both matching: the title's own lobby
 bottom line (frame capture of a host whose campaign step applied the event;
@@ -823,30 +825,115 @@ Earlier four-event table (lobby-bottom-line frames):
 | 6 | 4 | `9F445000:C4BD587D` | 1 | Waterfront Eastbound | name-6-20261226-184905 |
 | 8 | 5 | `0C445000:C4BDA5FA` | 9 | Kings Of The Road Eastbound | name-8-20261226-185220 |
 
-`coop_campaign.txt` now lists all 30 World Tour Race events (`f14 = 0`) in
-progression order (US 0..23, EU 24..57, Asia 58..72), 3 laps each (the
-online default; the career events' own lap counts are not confirmed). Fresh
-profile + gold 0..3 opens events 4, 6 and 8; the host campaign step takes
-the first manifest event that is open and not gold, so a career naturally
-walks through the list.
+### Not every f14 = 0 event is a Race: the Face-Off family
+
+The 32-byte PrgData records hold the track key pair (`+0x00`), the event
+key pair (`+0x08`), the progression order (`+0x10`), the type field f14
+(`+0x14`) and a flag (`+0x18`). The f14 field alone does not separate World
+Tour **Race** events from **Face-Off** events: both have `f14 = 0`, 30
+regular records in all. They split by the high 16 bits of the event key's
+second dword (the name hash):
+
+| f14 | key B >> 16 | kind | regular events |
+|---|---|---|---|
+| 0 | `0x135D` | Race | 15 |
+| 0 | `0x13CD` | Face-Off (1-on-1, win the rival's car) | 15 |
+| 1 | | Eliminator | 6 |
+| 3 | | Road Rage | 14 |
+| 4 | | Special Event / Burning Lap | 16 |
+
+The 7 Grand Prix markers expand to 24 GP rounds (also f14 = 0 in PrgData).
+`tools/laps.py` prints these kind counts and the list per kind.
+
+The 15 `0x135D` events are exactly the Burnout Wiki's Race event table
+(Compact Silver Lake / Downtown, Muscle Downtown / Lakeside Getaway / Kings
+of the Road, Coupe Winter City / Alpine Expressway / Alpine, Sport
+Continental Run x2 / Coastal Dream, Super Golden City / Island Paradise /
+Tropical Drive x2), and the track Gamedata key lists agree: US/P1_V1 holds
+GP(0,1), GP(6,0) and event 18 (`0x135D`, the Muscle Kings of the Road
+Westbound Race), US/P1_V2 holds event 8 (`0x13CD`, the Kings of the Road
+Face-Off); US/C2_V2 holds event 14 (Road Rage, f14 = 3) and event 4
+(`0x135D`, Race).
+
+`coop_campaign.txt` now lists the **15 Race events** in progression order
+(US 0..23, EU 24..57, Asia 58..72) - the earlier manifest listed all 30
+f14 = 0 events and so wrongly included the 15 Face-Offs (Face-Offs are not
+Race events; the agreed win rule, 1st place, is only defined for Race
+events):
+
+| order | event | track (tlist) | name | laps |
+|---|---|---|---|---|
+| 0 | 0 | US/C3_V1 (4) | Silver Lake Southbound | 3 |
+| 3 | 4 | US/C2_V2 (3) | Downtown Northbound | 3 |
+| 10 | 11 | US/C2_V1 (2) | Downtown Southbound | 3 |
+| 13 | 16 | US/M1_V1 (6) | Lakeside Getaway Southbound | 2 |
+| 14 | 18 | US/P1_V1 (8) | Kings Of The Road Westbound | 1 |
+| 22 | 24 | EU/C1_V1 (12) | Winter City Eastbound | 3 |
+| 24 | 27 | EU/C2_V2 (15) | Alpine Southbound | 2 |
+| 26 | 29 | EU/P1_V1 (24) | Alpine Expressway Westbound | 1 |
+| 37 | 40 | EU/M2_V1 (22) | Coastal Dream Northbound | 2 |
+| 40 | 44 | EU/P2_V1 (26) | Continental Run Eastbound | 1 |
+| 45 | 50 | EU/P2_V2 (27) | Continental Run Westbound | 1 |
+| 53 | 58 | AS/C3_V1 (32) | Island Paradise Northbound | 3 |
+| 54 | 59 | AS/C1_V1 (28) | Golden City Southbound | 3 |
+| 59 | 64 | AS/M1_V2 (35) | Tropical Drive Westbound | 2 |
+| 60 | 65 | AS/M1_V1 (34) | Tropical Drive Eastbound | 2 |
+
+### Lap counts from the track Gamedata
+
+Each track's `Gamedata.bgd` (e.g. `Tracks/US/C3_V1/Gamedata.bgd`) has a track
+record at `0x3390`: the track key pair (two little-endian dwords), five zero
+dwords, then 15, 20, 6 and the track's default lap count at pair offset
+`+0x28`. The values are 3 for the circuits, 2 for the longest tracks
+(Lakeside Getaway, Alpine EU/C2, Frozen Peak, Coastal Dream, Tropical
+Drive) and 1 for the point-to-point tracks (Kings Of The Road, Mountain
+Parkway, Alpine Expressway, Continental Run).
+
+`tools/coop/single_laps_scene.sh` confirms an offline race uses that value:
+Single Event > Race, Europe, track 15 = Continental Run Eastbound
+(`EU/P2_V1`, Gamedata value 1), first car; the race HUD frame
+`runs/coop/singlelaps-scene/shots/race_hud.png` shows `LAP 1/1` at the GO
+(the options shot `single_options.png` names the track). The online lobby
+lets the host set any lap count; the manifest uses these track defaults.
+
+The World Tour Race events' own laps are assumed to be the track defaults.
+Read directly, they could differ by car class (the Burnout Wiki says a
+short track such as Downtown can have 2 laps in Muscle but 3 in Sports). A
+World Tour HUD check is blocked: the offline Crash Nav crashes in this
+build/environment - `tools/coop/wt_race_scene.sh` (main menu > Crash Nav >
+USA > Silver Lake > RACE > car -> race) in `runs/coop/wtlaps-scene`, and the
+earlier `wt1` run, died with `FAIL: game exited`; the crash report is
+`saves/crash/20261227-004906-crash/report.txt` (exception 0xC0000005,
+guest read at 0x78F285CB, host backtrace exe+0x8754AB, guest stack
+sub_001544C0 / sub_00153E50 / sub_0013EF40). Single Event races are stable
+(above).
+
+`py -3 tools/laps.py --check takedawn/coop_campaign.txt` prints
+`15 event line(s), 0 mismatch(es), 15 Race events`; it flags non-Race
+events and lap mismatches.
 
 Checks:
 - `runs/td4/hostTN3/log.txt`: the track-name dump (36 lines, flip 10).
 - `runs/td4/hostFull/log.txt`: host with the fresh reference profile +
-  `BO3_COOP_LAB_GOLD=0,1,2,3` and the default manifest:
-  `campaign manifest 'coop_campaign.txt': 30 event(s)`,
+  `BO3_COOP_LAB_GOLD=0,1,2,3` and the (then 30-line) manifest:
   `campaign flip=2826: host next event 4 'Downtown Northbound - Race (World
   Tour event 4)' -> lobby request track C4E45000:C4BD58A3 laps 3`, ticker
   `... - COOP E4 3L`.
 - `bash tools/coop/campaign_full_test.sh` (two races, stay mode, default
-  manifest) PASS (`runs/coop/campaignfull-20261226-194328`): race 1 host
-  campaign step event 4 `Downtown Northbound`, 3 laps, both copies credit
-  event 4 (`-1 -> 3`, open 7 -> 9); after the stay flow re-makes the game,
-  race 2 host campaign step event 6 `Waterfront Eastbound`, 3 laps, both
-  copies credit event 6 (`-1 -> 3`, open 10), both autosave twice. `PASS: the
-  default 30-event manifest advanced on its own from event 4 (Downtown
-  Northbound, 3 laps) to event 6 (Waterfront Eastbound, 3 laps) and both
-  copies credited each event.`
+  manifest, fresh profile with every US event except 4 staged gold) PASS
+  (`runs/coop/campaignfull-20261227-011148`): race 1 host campaign step
+  event 4 `Downtown Northbound`, 3 laps, both copies credit event 4
+  (`-1 -> 3`, open 23 -> 25); after the stay flow re-makes the game, race 2
+  campaign step event 24 `Winter City Eastbound`, 3 laps (crediting 4
+  completes the US region and opens the first EU Race event 24), both copies
+  credit 24 (`-1 -> 3`, open 25 -> 27), both autosave twice. `PASS: the
+  default manifest advanced on its own from event 4 (Downtown Northbound,
+  3 laps) to event 24 (Winter City Eastbound, 3 laps) and both copies
+  credited each event.` (The first attempt,
+  `runs/coop/campaignfull-20261227-010446`, hit the host-lobby flake: no
+  `lobby line`, no ticker, no campaign step; the rerun passed. The earlier
+  30-line manifest run `runs/coop/campaignfull-20261226-194328` had passed
+  with event 4 then event 6, which is now known to be a Face-Off.)
 - `bash tools/coop/campaign_eu_test.sh` (fresh profile + `BO3_COOP_LAB_GOLD=0..23`
   so the whole US region is staged gold through the title's evaluation, which
   opens the first EU race event, default manifest) PASS
@@ -873,13 +960,12 @@ Checks:
   event 4 at 1 lap, both copies on `RECOMP_DEBUG=autopilot=1`, no
   `BO3_COOP_FORCE_FINISH` / `BO3_COOP_FORCE_PLACE`, default auto credit) PASS
   (`runs/coop/natural-20261226-210408`), see the natural-finish note above.
-- With the full manifest, a track pair can appear on several Race events
-  (e.g. 10/21 Lakeside Getaway Northbound, 18 Kings Of The Road Westbound,
-  19/23 Mountain Parkway Eastbound; also duplicated pairs in EU/Asia). The
-  host's campaign step keeps its chosen event (`s_camp_last_ev`) and
-  announces it; a host that picks the track by hand (`BO3_COOP_HOST_NEXT=0`)
-  now also picks and announces its event from the lobby request (see the
-  manual-pick note below).
+- The corrected 15-Race manifest has no repeated track pair, but a manifest
+  can still repeat a pair/laps (lab manifests, the other event types on the
+  same tracks): the host's campaign step keeps its chosen event
+  (`s_camp_last_ev`) and announces it; a host that picks the track by hand
+  (`BO3_COOP_HOST_NEXT=0`) also picks and announces its event from the
+  lobby request (see the manual-pick note below).
 
 ### Manual track pick: the host announces its event too (run manual-20261226-225622)
 
@@ -944,7 +1030,11 @@ but the host's lobby log then dropped it (`game 1: 1 player(s)`) and the
 guest stayed at lobby state 0x00; once the host's own lobby line never came
 (no ticker/credit sync either). Rerunning the same script ~15 s later with
 no `burnout3` alive passed every time; README now says to leave ~15 s
-between lab runs. These were not caused by the mod (the stalled copies show
+between lab runs. One more host-lobby flake happened in
+`campaignfull-20261227-010446` (~2 minutes after the `single_laps_scene`
+run): `[NET] game created` and the code came up but the title's own lobby
+line never arrived (no ticker, no campaign step); the rerun
+(`campaignfull-20261227-011148`) passed. These were not caused by the mod (the stalled copies show
 no `[COOP]` activity beyond the lobby entry).
 
 ### The host keeps its campaign-step event (run pick-20261226-185643)
@@ -1087,14 +1177,17 @@ and is what `credit_test.sh` copies for the two copies.
 
 ## Still open
 
-- The career events' own lap counts are not confirmed yet: the manifest
-  applies 3 laps for every Race event through the host's campaign step
-  (the online default; the lobby name/laps line matches the manifest).
-- A campaign manifest line can repeat a track pair across events (e.g.
-  Lakeside Getaway Northbound 10/21). With the host campaign step the host
-  keeps its chosen event and announces it to the guest; only when the host
-  picks the track by hand (`BO3_COOP_HOST_NEXT=0`) both sides fall back to
-  the first manifest line with the matching pair+laps.
+- The 15 Race events are the campaign's scope. The other World Tour types
+  (Face-Off, Road Rage, Eliminator, Special Event / Burning Lap and the 24
+  GP rounds) are not in the manifest: their win conditions are not defined
+  (Face-Off is a 1-on-1 race, so 1st place would fit; Road Rage / Eliminator
+  would need a takedown / elimination rule; GP is a points series).
+- The Race events' own lap counts are the track Gamedata defaults (3 for
+  circuits, 2 for the longest tracks, 1 for point-to-point; confirmed for an
+  offline Single Event race on Continental Run Eastbound: LAP 1/1). A World
+  Tour Race event's laps could differ by car class (Burnout Wiki: Downtown
+  2 laps in Muscle, 3 in Sports); not confirmed because the offline Crash
+  Nav crashes in this build before a World Tour race starts.
 - Disconnect-resilience: both halves are in place in the probe: the credit
   journal + recovery at boot (`journal_test.sh`) and the cross-player pending
   credit on the Takedawn side channel (`pending_test.sh`): an eligible guest
@@ -1106,4 +1199,3 @@ and is what `credit_test.sh` copies for the two copies.
   mode (car class, event type) and a real in-game campaign UI (host picks
   event, guest joins, next event).
 - Map event indexes to UI names/positions (GP rounds vs regular events).
-- A real in-game campaign UI (host picks event, guest joins, next event).
