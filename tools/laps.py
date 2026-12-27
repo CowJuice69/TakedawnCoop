@@ -20,7 +20,12 @@ Tour (Compact Silver Lake / Downtown, Muscle Downtown / Lakeside Getaway /
 Kings of the Road, Coupe Winter City / Alpine Expressway / Alpine, Sport
 Continental Run x2 / Coastal Dream, Super Golden City / Island Paradise /
 Tropical Drive x2), and their track directions/orders match the unlock
-table.  Grand Prix events are the 7 GP markers (GP round tables).
+table.  The 15 0x13CD events are the Face-Offs (1-on-1 races for a car),
+which follow the same 1st-place win rule (docs/design.md).  Grand Prix
+events are the 7 GP markers (GP round tables).
+
+The campaign manifest (coop_campaign.txt) lists the 30 in-scope events:
+the 15 Race and the 15 Face-Off events, in progression order.
 
 Lap counts
 ----------
@@ -99,12 +104,15 @@ def event_kind(r):
     return {1: "Eliminator", 3: "Road Rage", 4: "Special/Burning Lap"}.get(r["f14"], f"f{r['f14']}")
 
 
-def race_events():
-    """[(order, event index, tlist index, folder, laps)] for the Race events"""
+CAMPAIGN_KINDS = ("Race", "Face-Off")
+
+
+def campaign_events():
+    """[(order, event index, kind, tlist index, folder, laps)] in progression order"""
     laps = read_laps()
     pm = trackmap.pair_to_folder()
     p2i = {p: i for i, p in enumerate(trackmap.tlist_pairs())}
-    rows = [r for r in eventmap.build_map() if event_kind(r) == "Race"]
+    rows = [r for r in eventmap.build_map() if event_kind(r) in CAMPAIGN_KINDS]
     rows.sort(key=lambda r: r["order"])
     out = []
     for r in rows:
@@ -112,12 +120,12 @@ def race_events():
         folder = pm.get(pair, "?")
         ti = p2i.get(pair, -1)
         tlap = laps.get(ti, ("?", 0))[1]
-        out.append((r["order"], r["idx"], ti, folder, tlap))
+        out.append((r["order"], r["idx"], event_kind(r), ti, folder, tlap))
     return out
 
 
 def check(manifest):
-    want = {idx: tlap for (_order, idx, _ti, _folder, tlap) in race_events()}
+    want = {idx: (kind, tlap) for (_order, idx, kind, _ti, _folder, tlap) in campaign_events()}
     kinds = {r["idx"]: event_kind(r) for r in eventmap.build_map()}
     bad = 0
     n = 0
@@ -135,15 +143,15 @@ def check(manifest):
                 bad += 1
             seen.add(idx)
             if idx not in want:
-                print(f"event {idx}: not a World Tour Race event ({kinds.get(idx, '?')})")
+                print(f"event {idx}: not an in-scope World Tour event ({kinds.get(idx, '?')})")
                 bad += 1
-            elif want[idx] != laps:
-                print(f"event {idx}: manifest has {laps} lap(s), {want[idx]} from the track Gamedata")
+            elif want[idx][1] != laps:
+                print(f"event {idx}: manifest has {laps} lap(s), {want[idx][1]} from the track Gamedata")
                 bad += 1
     for idx in sorted(set(want) - seen):
-        print(f"event {idx}: Race event missing from the manifest")
+        print(f"event {idx}: {want[idx][0]} event missing from the manifest")
         bad += 1
-    print(f"{manifest}: {n} event line(s), {bad} mismatch(es), {len(want)} Race events")
+    print(f"{manifest}: {n} event line(s), {bad} mismatch(es), {len(want)} in-scope events (Race + Face-Off)")
     return 1 if bad else 0
 
 
@@ -156,9 +164,9 @@ def main(argv):
         folder, n = laps[idx]
         print(f"{idx:5d}  {folder:<10}  {n}")
     print()
-    print("order  event  tlist  folder      laps")
-    for order, idx, ti, folder, n in race_events():
-        print(f"{order:5d}  {idx:5d}  {ti:5d}  {folder:<10}  {n}")
+    print("order  event  kind       tlist  folder      laps")
+    for order, idx, kind, ti, folder, n in campaign_events():
+        print(f"{order:5d}  {idx:5d}  {kind:<9}  {ti:5d}  {folder:<10}  {n}")
     print()
     counts = {}
     for r in eventmap.build_map():

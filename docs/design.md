@@ -47,6 +47,32 @@ count it; the friend can play but keeps no completion on his side. If the
 friend had already unlocked it, both would get the first-place credit even if
 the host was the one who finished 1st.
 
+## Event-type win rules (2026-12-27)
+
+The World Tour's 66 regular events and 24 Grand Prix rounds split into the
+types below (found via the event keys, see `tools/laps.py`). The co-op mod
+plays them as online races, so a type is in scope only when its win condition
+can be decided from the online race the mod can run:
+
+| type | events | win in the career | co-op status / rule |
+|---|---|---|---|
+| **Race** | 15 | finish 1st | **in scope**: either player finishes 1st (OR) |
+| **Face-Off** | 15 | beat the lone rival (1st) and win their car | **in scope**: it is a race, so the same 1st-place rule; the title's own evaluation grants the medal (and the car unlock) to eligible players |
+| Grand Prix | 7 GPs / 24 rounds | highest points over 3-4 races | out of scope: a multi-race points series, not a single online race |
+| Road Rage | 14 | reach the takedown target before the time / car runs out | out of scope: the online lobby's Single Race does not run Road Rage rules; needs a takedown-count rule and an online Road Rage mode |
+| Eliminator | 6 | last car standing (last place out at each lap end) | out of scope: needs the online Eliminator mode and elimination tracking |
+| Special Event / Burning Lap | 16 | beat the gold time in one lap (or the special event's own goal) | out of scope: a time target, not 1st place; needs a lap-time rule |
+
+So the campaign manifest lists the **30 regular Race and Face-Off events**
+(15 of each) in progression order; the other types stay uncredited until a
+rule and an online mode for them exist. Their events still unlock in the
+career through the title's own evaluation (medals seeded from co-op wins
+open the following events), so a co-op career can walk through them.
+
+Lap count for both in-scope types: the track's default from its
+`Gamedata.bgd` (3 for circuits, 2 for the longest tracks, 1 for
+point-to-point tracks; see `docs/phase2-findings.md`).
+
 ## What already works (first prototype, 2026-12-25)
 
 - Two-copy LAN lab (`docs/lab.md`).
