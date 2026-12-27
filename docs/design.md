@@ -86,6 +86,11 @@ Campaign status in the lobby: the title's lobby status line gets the event
 and the local campaign progress appended when it fits
 (`... - COOP E14 1L 12/30`), or `COOP ALL DONE` / `COOP NO OPEN EVENT` when
 the host's campaign step has no next event (announced to the guest too).
+When several campaign events are open and not gold (up to 4), the host gets
+the title's own question box as a **campaign card** in the lobby listing
+them (d-pad + A to choose, 9 s timeout or B = the next event, row 0); the
+chosen event is applied like the automatic pick (track, laps, class) and
+announced to the guest.
 
 In QUICK PLAY games (no code) the co-op campaign step owns the lobby's
 track: Takedawn's random track vote is skipped (`bo3_coop_probe_vote_block`)

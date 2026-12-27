@@ -238,6 +238,20 @@ quick play countdown starts the race, and the race is the campaign event
 2 laps, COMPACT, `w7 02000200`, both copies credit and autosave). With
 `BO3_COOP_HOST_NEXT=0` (lab manual track pick) the vote still runs.
 
+**Campaign card**: when the host's campaign step has several open, not-gold
+manifest events (up to 4), it opens the title's own question box as a small
+menu in the lobby: heading `CO-OP WORLD TOUR <done>/<total> - CHOOSE EVENT`
+and one row per event (`E4 DOWNTOWN NORTHBOUND 2L`, `E6 WATERFRONT EASTBOUND
+1L`, ...). The d-pad (Down/Up) moves the box's cursor, A picks the row, B
+dismisses (row 0) and 9 s without input picks the row the cursor is on (row
+0 = the next event, so an untouched lobby behaves as before); with a single
+candidate the event is applied directly, no card. While the card is up the
+host's START is held; the guest receives the chosen event through the
+existing announcement. `bash tools/coop/campaign_card_test.sh` (~16 minutes)
+checks it: the host's Down+A picks row 1 (event 6, 1 lap, COMPACT, `w7
+01000200`), both copies credit and autosave; a second host without a press
+lets the timeout pick row 0 (event 4, `w7 02000200`).
+
 `bash tools/coop/late_winner_test.sh` (~10 minutes) checks the finish
 order: the guest (forced 2nd) crosses the line 600 flips before the host
 (forced 1st) and credits event 4 at once (the title's place sorter makes the

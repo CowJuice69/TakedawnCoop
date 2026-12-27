@@ -919,6 +919,91 @@ PRESS START WHEN READY - COOP E4 2L 1/30` then `STARTING IN 4 S ...`; guest
 E4 2L 1/30`; race armed as event 4 on both copies, both credited event 4
 (-1 -> 3, open count 9) and autosaved.
 
+### Campaign card in the lobby: the host chooses the event (2026-12-27)
+
+When the host's campaign step has several open, not-gold manifest events
+(up to `CP_CARD_MAX` = 4) it opens the title's own question box (0x550DA0,
+the kind the track vote uses) as a small menu: the heading
+`CO-OP WORLD TOUR <done>/<total> - CHOOSE EVENT`, one row per event
+`E<event> <TRACK NAME> <laps>L` (at most 30 characters: `E4 DOWNTOWN
+NORTHBOUND 2L`, `E6 WATERFRONT EASTBOUND 1L`, `E8 KINGS OF THE ROAD EASTBO
+1L`). The d-pad moves the box's cursor (vertical: Down/Up; the title's own
+box input `sub_000CD2A0`), A picks the row (select sound, box closed), B
+dismisses (row 0), and `BO3_VOTE_CARD_MS` (9 s) picks the row the cursor is
+on (row 0 = the next event) so an untouched lobby behaves as before. While
+the card is up the host's START is held (`bo3_vote_holds_start`). With one
+candidate the event is applied directly (no card); with none the
+`COOP ALL DONE` / `COOP NO OPEN EVENT` states as before.
+
+- `vote.c`: the card mode (`bo3_vote_card_show` / `_poll` / `_close`, vote.h)
+  reuses the vote box's text memory (heading at MEM_HEAD, rows at MEM_ROW0),
+  `box_call_open` (BX_YESNO), node allocation and row drawing (`bo3_vote_row`
+  reads the same rows); it only opens when no vote, notice or title box is
+  up; if the title opens or replaces the box the card yields row 0; the
+  lobby frame leaves the box alone while the card is up. The input wrapper
+  (`bo3_vote_input`) handles A/B for the card when `s_card` is set.
+- `coop_probe.c`: candidates are the manifest events open in the host profile
+  with medal < 3, in manifest order, up to 4; `cp_campaign_apply()` holds the
+  request/offered-track/series-lock writes and the `campaign flip=... host
+  next event ...` log (unchanged); the card logs `campaign flip=... host card
+  with 3 open campaign event(s): ... (heading '...')` and after the pick
+  `campaign flip=... host chose campaign event 6 '...' (card row 1 of 3)`.
+  While the card is up nothing is announced to the guest (`s_camp_decided`
+  gates the announcement, so the previous lobby's event is not re-sent).
+  Captured frame (`runs/coop/card-20261227-171440/host/burst-card`): heading
+  and rows as above, the highlighted row with the cursor arrows.
+- Matching tightening found while testing: the guest that has no lobby
+  request lap byte now takes the race's own total laps at the GO
+  (`car + 0x1394`, the race module lap count) for manifest matching instead
+  of the track pair alone, and no pair fallback happens when the host
+  announced `no next campaign event` (a 3-lap Silver Lake race no longer
+  credits the 2-lap event 0 on the guest).
+- `credit_test.sh` now passes the lab manifest `lab_campaign_auto.txt` (event
+  0 at 3 laps): the QUICK PLAY lobby's vote can only pick Silver Lake
+  Southbound, raced at the track's default 3 laps, while the real manifest's
+  event 0 has the measured 2 laps; the test also matches the current
+  `credit: after evaluation:` line (`pending=0 medal=0/1`).
+- `bash tools/coop/campaign_card_test.sh` PASS
+  (`runs/coop/card-20261227-171919`): part A, fresh + `BO3_COOP_LAB_GOLD=0,1,2,3`:
+  `[VOTE] campaign card open: 3 row(s), heading 'CO-OP WORLD TOUR 1/30 -
+  CHOOSE EVENT'`, `campaign flip=2869: host card with 3 open campaign
+  event(s): E4 DOWNTOWN NORTHBOUND 2L | E6 WATERFRONT EASTBOUND 1L | E8
+  KINGS OF THE ROAD EASTBO 1L (heading '...')`, frame
+  `host/burst-card/fb_flip_02967.bmp`; pad Down + A: `campaign card: row 1
+  picked`, `campaign flip=2979: host chose campaign event 6 'Waterfront
+  Eastbound - Face-Off (World Tour event 6)' (card row 1 of 3)`, `host next
+  event 6 ... 9F445000:C4BD587D laps 1 ... -> 01000200) series=2`,
+  `lobby-req ... 9F445000 ... 01000200 C4BD587D`; guest announced event 6
+  (ticker `CODE SKXJC - WAITING FOR THE HOST - COOP E6 1L 1/30`), race armed
+  as event 6 on both, both credited 6 (-1 -> 3, open count 9) and autosaved
+  (the first run had no `BO3_COOP_FORCE_FINISH` on the guest, so the guest
+  finished naturally: `FINISH: place=1/2 time=139.300 best=135.400 laps=1`).
+  Part B (host only, no press): `campaign card timeout: row 0`, `host chose
+  campaign event 4 ... (card row 0 of 3)`, `host next event 4 ...
+  C4E45000:C4BD58A3 laps 2 ... -> 02000200) series=2`, `lobby-req ...
+  C4E45000 ... 02000200 C4BD58A3`.
+  Note the box shows the rows vertically with the cursor moved by Down/Up
+  (the title's box input `sub_000CD2A0`; Right does nothing).
+- `bash tools/coop/campaign_full_test.sh` PASS with the card
+  (`runs/coop/campaignfull-20261227-174938`): first lobby, fresh + gold
+  0,1,2,3: card with 3 rows, no press: `campaign card timeout: row 0`,
+  `host chose campaign event 4 ... (card row 0 of 3)`; race 1 credited;
+  second lobby: card with 2 rows (6 and 8 open), timeout row 0 -> `host
+  chose campaign event 6 ... (card row 0 of 2)`; race 2 credited; both
+  copies autosaved.
+- `bash tools/coop/credit_test.sh` PASS with the fix
+  (`runs/coop/regression-20261227-174048`): QUICK PLAY + `BO3_COOP_HOST_NEXT=0`
+  + `lab_campaign_auto.txt`: `[VOTE] host: round 1 ... SILVER LAKE
+  SOUTHBOUND`, `[VOTE] host: track 4 goes out by the title's update`, host
+  `host manual lobby track EA5D4000:C4BD58C9 laps 3 -> campaign event 0`,
+  both copies credit event 0 and autosave.
+- Early regression with the previous binary (`runs/coop/regression-20261227-163238`):
+  `default_test.sh` PASS and `campaign2_test.sh` PASS (single-candidate
+  lobbies apply directly, no card); the first `credit_test.sh` run there
+  failed on the laps mismatch (3-lap vote race vs 2-lap event 0) and showed
+  the guest crediting by track pair while the host did not - fixed by the
+  matching tightening above and the lab manifest.
+
 ## Campaign manifest: the 15 Race events, track names and laps
 
 Track names come from two places, both matching: the title's own lobby
