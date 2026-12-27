@@ -213,6 +213,69 @@ the host's real Options page with feedback from the probe log:
 Verified in hostR (user profile): `EA845000:C4BD58C9` 1 lap ->
 `lobby-req ... EA845000 ... 01000000 C4BD58C9 ...` at flip 4472.
 
+### SERIES LOCK (car class) in the lobby request (2026-12-27)
+
+- The Options page's row 4 SERIES LOCK choice is the word at `page + 0x6F4`
+  (0x564900 + 0x6F4); the probe's OPT line now carries the page words
+  `more=<6F4> <6F8> <6FC> <700> <704>` (6F8 = RED TEAM SERIES LOCK, 6FC =
+  driver/other flag, 70x padding/other).
+- Choices: with the fresh reference profile + gold 0..3 the row cycled
+  through 0, 1, 2 only; with an all-gold profile (`BO3_COOP_LAB_GOLD_ALL`)
+  through 0..7. Frame dumps (`runs/coop/series-host2/burst-ser`, labels in
+  `series_labels.png`): 0 `None`, 1 `Same as Host`, 2 `COMPACT`, 3 `MUSCLE`,
+  4 `COUPE`, 5 `SPORT`, 6 `SUPER`, 7 `RACE SPECIAL`. The list length follows
+  the profile's cars/series (fresh: up to COMPACT; all gold: all 8).
+- The options apply code (`sub_00099B90` and its siblings, see
+  `recomp_0001.c`: `eax = MEM32(edi + 0x6F4); eax = MEM32(edi + eax*4 + 0xC4);
+  eax <<= 8; edx |= eax` on the request word at `ecx + 0x1C`, the same way as
+  laps at `0x6F0 << 0x18`) stores the choice index into lobby request word 7
+  bits 8..15: `w7 = laps << 24 | series_lock << 8`. Verified on a host
+  (`runs/coop/series-host`, `series-host2`): Continue with choice 2 ->
+  `lobby-req ... 03000200 ...`; choice 3 -> `... 03000300 ...`; 0 -> `03000000`.
+- Behaviour when the lock no longer matches a player's car: the lobby goes
+  `0x01 -> 0x0C -> 0x0D -> 0x0F` (state 0x0F = "1 PICKING A CAR"), shows the
+  dialog **"CAR SERIES HAVE CHANGED FOR THIS EVENT. PLEASE SELECT A NEW
+  CAR."** (bottom line `Race - Downtown Southbound - 3 Laps - MUSCLE Series
+  lock`), A (OK) opens SELECT CAR filtered to that series (only MUSCLE cars,
+  highlight MUSCLE TYPE 1), A selects it and the lobby returns to 0x01 with
+  `HOST: PRESS START WHEN READY`. The same prompt arrives when the campaign
+  step changes the request directly (the title watches the request): with
+  event 11 (MUSCLE, 3 laps) the step wrote `w7 = 03000300` and the lobby went
+  to 0x0F on its own (`runs/coop/series-host3`, dialog frame `pick.png`).
+- The coop host campaign step now also puts the event's car class into w7
+  bits 8..15 (`s_event_series_lock[]` in `coop_probe.c`, from the measured
+  classes in `tools/wt_laps_measured.tsv`; `tools/laps.py --check` verifies
+  the table against the measured classes): 2 Compact, 3 Muscle, 4 Coupe,
+  5 Sport, 6 Super. Event 4/6 (Compact) on the fresh profile wrote
+  `02000200` / `01000200` and the lobby stayed 0x01 (the lab cars are
+  Compact); `bash tools/coop/campaign_full_test.sh` PASS
+  (`runs/coop/campaignfull-20261227-074944`).
+- Lab tools for the SERIES LOCK row: `tools/coop/series_probe.py` (steps the
+  row and prints the OPT `more=` word), `series_frames.py` / `series_scan.py`
+  (frame bursts of the labels per choice), `host_options.py` is unchanged
+  (region/track/laps only).
+- Lab prompt handling: `tools/headless/td4_host.sh` watches the host's log
+  after `hostready` and, while the lobby is in state 0x0F (picking a car),
+  presses A every 5 s: the first A accepts the dialog, the second picks the
+  highlighted car of the requested series (like a player). The guest's join
+  flow (`td4_stay.sh`) picks its car after the host's request is already
+  series-locked, so the guest's car select is already filtered to the
+  event's class (seen in the guest log: ticker `2 PICKING A CAR` -> guest
+  leaves `0x0D -> 0x01` -> `1 PICKING A CAR` = host only).
+- Verified with two copies (LAN lab, host prompt auto-accepted):
+  - `bash tools/coop/campaign_full_test.sh` PASS
+    (`runs/coop/campaignfull-20261227-074944`): events 4 (Compact, 2 laps)
+    and 6 (Compact, 1 lap), `w7 02000200` / `01000200`, no prompt (the lab
+    cars are Compact), both credited.
+  - `bash tools/coop/campaign_eu_test.sh` PASS
+    (`runs/coop/campaigneu-20261227-081615`): event 24 Winter City
+    Eastbound (Coupe, 3 laps), `w7 03000400`, host prompted (2 A presses)
+    and picked a Coupe, guest's car select filtered to Coupe, both credited.
+  - `bash tools/coop/campaign_asia_test.sh` PASS
+    (`runs/coop/campaignasia-20261227-082737`): event 58 Island Paradise
+    Northbound (Super, 3 laps), `w7 03000600`, host prompt auto-accepted,
+    guest picked a Super car, both credited.
+
 ### Unlocked tracks in the lobby vs. open events (hostW/hostZ)
 
 A fresh profile seeded with events 0..3 gold (`BO3_COOP_LAB_GOLD=0,1,2,3`,
@@ -1376,7 +1439,11 @@ and is what `credit_test.sh` copies for the two copies.
   campaign progression itself is the loaded profile's medals plus the
   journal's CREDIT set (the campaign step picks the first open, not-gold
   manifest event every lobby).
-- Launch an online game with the career parameters beyond track, laps and
-  mode (car class, event type) and a real in-game campaign UI (host picks
-  event, guest joins, next event).
+- Launch an online game with the career parameters beyond track, laps,
+  mode and car class (event type: the online lobby's Single Race only plays
+  races; Road Rage / Eliminator / Burning Lap / GP rules are out of scope)
+  and a real in-game campaign UI (host picks event, guest joins, next
+  event). The car class is done: the host campaign step writes the event's
+  class into the lobby request's SERIES LOCK and the title asks players
+  whose car does not match to pick a car of that class.
 - Map event indexes to UI names/positions (GP rounds vs regular events).

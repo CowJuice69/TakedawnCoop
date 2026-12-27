@@ -153,7 +153,29 @@ the event's own lap counts; 13 of the 30 differ from the track's Gamedata
 default (e.g. event 6: 1 vs 3, event 16: 1 vs 2, event 33: 2 vs 3, events
 61/62: 2 vs 3, events 64/65: 1 vs 2). `py -3 tools/laps.py --check
 takedawn/coop_campaign.txt` checks the manifest against the measured table
-(and the track default for any event without a measured entry).
+(and the track default for any event without a measured entry), and also
+checks the probe's per-event car class table (`s_event_series_lock[]` in
+`src/game/coop_probe.c`) against the measured classes.
+
+The host campaign step also puts the event's **car class** into the online
+lobby's SERIES LOCK (the lobby request word 7 bits 8..15: 2 Compact, 3
+Muscle, 4 Coupe, 5 Sport, 6 Super; `docs/phase2-findings.md` "SERIES LOCK
+(car class) in the lobby request"). The title then enforces the class like
+the World Tour event: a player whose car is not of that class gets the
+title's own "CAR SERIES HAVE CHANGED FOR THIS EVENT. PLEASE SELECT A NEW
+CAR." dialog and a SELECT CAR list filtered to the event's series. With the
+fresh profile (`BO3_COOP_LAB_GOLD=0,1,2,3`) events 4 and 6 are Compact, so
+`bash tools/coop/campaign_full_test.sh` PASSes with the class lock
+(`w7 02000200` / `01000200`); `bash tools/coop/campaign_eu_test.sh` PASSes
+with event 24 (Coupe, `w7 03000400`) and `bash
+tools/coop/campaign_asia_test.sh` PASSes with event 58 (Super, `w7
+03000600`): the host's lab harness (`td4_host.sh`) accepts the title's
+dialog and picks the first car of the requested series, and the guest's join
+car select is already filtered to that series. A single-host campaign run
+with `BO3_COOP_LAB_GOLD=0..10` picks Muscle event 11 (`w7 03000300`), shows
+the dialog and the filtered MUSCLE car list, and after picking a Muscle car
+the lobby reads `... - 3 Laps - MUSCLE Series lock` (`docs/phase2-findings.md`
+"SERIES LOCK (car class) in the lobby request").
 
 The offline **Crash Nav crash** (access violation in the sound streamer when
 the music streamer overwrote a slot's WBND bank header between the header

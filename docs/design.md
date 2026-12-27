@@ -75,6 +75,13 @@ events; see `docs/phase2-findings.md`). The track's Gamedata default (3 for
 circuits, 2 for the longest tracks, 1 for point-to-point tracks) is only a
 fallback for an event without a measured entry.
 
+Car class for both in-scope types: the event's measured car class (Compact,
+Muscle, Coupe, Sport, Super) goes into the online lobby's SERIES LOCK (the
+lobby request's w7 bits 8..15), so the title limits the players' cars to
+the event's class like the World Tour event does: when the class changes,
+the lobby shows "CAR SERIES HAVE CHANGED FOR THIS EVENT. PLEASE SELECT A NEW
+CAR." and opens SELECT CAR filtered to that class.
+
 ## What already works (first prototype, 2026-12-25)
 
 - Two-copy LAN lab (`docs/lab.md`).

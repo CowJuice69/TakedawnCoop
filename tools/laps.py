@@ -59,6 +59,7 @@ Usage:
   py -3 tools/laps.py --check <manifest>  # check a campaign manifest
 """
 import os
+import re
 import struct
 import sys
 
@@ -205,6 +206,30 @@ def check(manifest):
     for idx in sorted(set(want) - seen):
         print(f"event {idx}: {want[idx][0]} event missing from the manifest")
         bad += 1
+    # the coop probe's SERIES LOCK table (the host campaign step puts the
+    # event's class into the lobby request w7 bits 8..15) against the
+    # measured classes: the lobby's SERIES LOCK choices are 0 None, 1 Same as
+    # Host, 2 COMPACT, 3 MUSCLE, 4 COUPE, 5 SPORT, 6 SUPER, 7 RACE SPECIAL
+    probe = os.path.join(os.path.dirname(HERE), "takedawn", "src", "game", "coop_probe.c")
+    if os.path.exists(probe):
+        with open(probe, encoding="utf-8", errors="replace") as f:
+            src = f.read()
+        m = re.search(r"s_event_series_lock\[[^\]]*\]\s*=\s*\{(.*?)\};", src, re.S)
+        if m:
+            tbl = {}
+            for ev, val in re.findall(r"\[(\d+)\]\s*=\s*(\d+)", m.group(1)):
+                tbl[int(ev)] = int(val)
+            lock_of = {"COMP": 2, "MSCL": 3, "CUPE": 4, "SPRT": 5, "SUPR": 6}
+            for ev, mrec in sorted(measured.items()):
+                want_lock = lock_of.get(mrec["cls"], 0)
+                got = tbl.get(ev, 0)
+                if got != want_lock:
+                    print(f"probe series lock: event {ev} has {got}, measured class {mrec['cls']} wants {want_lock}")
+                    bad += 1
+            for ev in sorted(set(tbl) - set(measured)):
+                print(f"probe series lock: event {ev} set to {tbl[ev]} but not in the measured table")
+                bad += 1
+            print(f"probe series lock table: {len(tbl)} event(s) checked against the measured classes")
     n_meas = sum(1 for idx in want if idx in measured)
     print(f"{manifest}: {n} event line(s), {bad} mismatch(es), {len(want)} in-scope events (Race + Face-Off), "
           f"{n_meas} measured lap count(s), {len(want) - n_meas} track default(s)")
