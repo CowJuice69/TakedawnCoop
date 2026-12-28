@@ -1452,16 +1452,47 @@ end condition is not the offline 180 s - open question (timer value,
 target-based end, or waiting for the red team / the other player). The
 red-team rivals are AI (not in the racer table).
 
-Next for Road Rage co-op: (1) run an online Road Rage to its real end with
-both copies alive (longer timeout) and check the end condition and whether
-the online results show takedowns, and where the remote player's / red
-team's takedowns live (`0x73E088`?); (2) host campaign step: for a Road
-Rage event put w5 = 1 (mode), track in w3/w8, class into w7 bits 8..15
-(BLUE TEAM SERIES LOCK) and the red-team lock/boost (w6); (3) rule: the
-takedowns of either player against the event's gold/silver/bronze takedown
-targets (like Burning Lap: medal 1..3 staged in the pending fields, done
-with any medal), with a lab override for the takedown count; (4) offline
-class measurement per Road Rage event.
+Record layout (`BO3_COOP_LAB_RRFULL=1`, third run `wtrr-e14`): `0x73B8A0`
+is the local player's **0x27E0-byte race record** (the HUD/scoreboard code
+indexes records as `idx * 0x27E0 + 0x73B8A0`, so `0x73E080` = record 1,
+the other team / player; all zero offline). Its first `0x7C` bytes (the
+result summary) stay zero for the whole race and are filled only at phase
+3: in the offline event 14 autopilot runs (places 2/4, 4/4, 3/4, all
+medal 0) record[0] ended with: +0x00 low word = place (2/4/3), +0x04 =
+2 / 2 / 4, +0x08 = 2 (all), +0x14 = +0x18 = 1, +0x1C = best lap float
+(90.933 / 106.283 / 96.867), +0x48 = -1.0, +0x44 = 1 (place 2 and 3 runs;
+place 4 run not printed in full), +0x4C = 0xFA (place 2 run) / 0 (place 3
+run), +0x50 / +0x54 floats, +0x58..+0x64 four floats, +0x68 / +0x6C =
+1,1 (place 2 run) / 0,0 (place 3 run), +0x70 = +0x74 (`0x73B914`) = +0x78 = 4
+(4 = the "none" value of the medal index: the results branch maps 0/1/2 to
+gold/silver/bronze; the autopilot's takedown count never reached the
+bronze target 2 of event 14 - or the count is one of the fields above and
+the medal is computed elsewhere). The **takedown count itself is still not
+identified**: `BO3_COOP_LAB_RRFULL=1` dumps the non-zero dwords of both
+0x27E0 records at every RRDUMP point (plus every 900 flips of phase 2);
+mid-race record[0] candidates for event 14: +0xEB0 / +0xEB8 read
+2,4,4,4,4,5,4,5,2,3 (not monotonic), +0xD40 ticks up (looks like a timer),
++0xEB0 is not it.
+
+Online RR does not end by time: a second two-copy probe
+(`rr-20261228-023634`) kept both copies alive for 1500 s wall after the
+race started (~340+ game seconds, guest at ~255 game s, host at ~340+) and
+never saw a phase 2 -> 3, a `FINISH` or a result; the first probe's host
+was still racing alone at ~330 game seconds. So the online Road Rage end
+condition is target-based (e.g. first team to 5 takedowns - `sub_00061AA0`
+compares `0x73B8A8` and `0x73E088` with 5) or a much longer timer, not the
+offline 180 s.
+
+Next for Road Rage co-op: (1) find the takedown count (the code that
+increments it / the HUD counter source; then a lab override to inject
+takedowns, reach the target and see the online RR end + results and whether
+the online results show takedowns and the remote player's counts); (2)
+host campaign step: for a Road Rage event put w5 = 1 (mode), track in
+w3/w8, class into w7 bits 8..15 (BLUE TEAM SERIES LOCK) and the red-team
+lock/boost (w6); (3) rule: the takedowns of either player against the
+event's gold/silver/bronze takedown targets (like Burning Lap: medal 1..3
+staged in the pending fields, done with any medal); (4) offline class
+measurement per Road Rage event.
 
 ## Crash Nav crash: cause and fix (PR #212)
 
