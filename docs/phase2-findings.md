@@ -1029,7 +1029,33 @@ card at 2767 and the 9 s card timeout picked row 0 at 2894 - all before
   lobby line (up to 400 flips, pressing A only every 30 flips after the
   first 90 while the line is not there) instead of the fixed 240-flip wait +
   unconditional press; hostready is written 30 flips after the line. A press
-  in the already open lobby is no longer sent.
+  in the already open lobby is no longer sent. Also: the online page cursor
+  is moved with short presses (`down:120` / `up:120` + 20 flips; a 500 ms
+  hold repeated and overshot CREATE GAME, once picking QUICK PLAY and leaving
+  `$D/code` empty), and `$D/code` is read after waiting for the
+  `CREATE GAME chosen` log line.
+- Other lab races found while re-running the older tests (all timing, not
+  the mod):
+  - `tools/headless/td4_stay.sh` `race()`: the lobby countdown can start the
+    race while the burst waits run, so the old "wait for the host's
+    `[STAY] the race of` count to grow" loop missed it and pressed START in
+    the race (pausing / looping). Now it breaks when either the host's line
+    grows or the guest's own `[STAY] the race of` count reaches the race
+    number.
+  - test scripts grep the game log for `credit: after evaluation` etc. without
+    the `^\[COOP\] ` anchor: the toolkit's `[VSH]` lines sometimes land on
+    the same stderr line before a `[COOP]` line (seen once in
+    `credit-20261228-093708`), which made a credited guest look missing.
+  - stale lab tests after the measured laps / Road Rage scope: `pending_test`
+    and `journal_test` set event 4 at 3 laps (measured 2; `pending_test`
+    PASS in `pending-20261228-083151`, `journal_test` fixed the same way);
+    `default_test` used the user profile with event 14 as a Race lab target
+    (event 14 is Road Rage now) and now uses the fresh profile + the default
+    60-event manifest (event 0, 2 laps, COMP; PASS `default-...` in
+    `regression-20261228-105937`); `ticker_test` likewise now uses the fresh
+    profile + default manifest and expects `COOP E0 2L 0/60` on both lobbies
+    (event 14 is Road Rage with a car class, and the series prompt's longer
+    `PICKING A CAR` lines drop the ticker suffix).
 - `campaign_card_test.sh` updated for the 60-event manifest: heading
   `CO-OP WORLD TOUR 4/60 - CHOOSE EVENT` (profile events 0..3 seeded gold:
   event 3 is a Road Rage event in the manifest now). PASS in
