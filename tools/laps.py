@@ -31,6 +31,16 @@ Gamedata.bgd event records) and in the coop probe's s_event_bl_target table
 (checked against the tsv by --check).  In co-op a Burning Lap event is a
 1-lap race credited with the medal of the best lap of either player.
 
+The 14 f14 == 3 events are the Road Rage events: a 180 s battle against 3
+rivals (offline) with gold / silver / bronze takedown targets in
+tools/wt_rr_targets.tsv (the tracks' Gamedata.bgd records, same layout as
+Burning Lap but descending takedown counts; the probe's s_event_rr_target
+table is checked against the tsv by --check). They are NOT in the campaign
+manifest yet: the co-op rule (the lobby's Road Rage game mode, request
+w5 = 1, and the medal of the players' summed takedowns, car + 0x1138 of the
+racer table's cars) still waits for the online Road Rage validation
+(docs/phase2-findings.md "Road Rage research").
+
 The campaign manifest (coop_campaign.txt) lists the 46 in-scope events: the
 15 Race, the 15 Face-Off and the 16 Burning Lap events, in progression
 order.
@@ -141,7 +151,7 @@ def event_kind(r):
     return {1: "Eliminator", 3: "Road Rage", 4: "Burning Lap"}.get(r["f14"], f"f{r['f14']}")
 
 
-CAMPAIGN_KINDS = ("Race", "Face-Off", "Burning Lap")
+CAMPAIGN_KINDS = ("Race", "Face-Off", "Burning Lap")   # Road Rage: pending online validation
 
 
 def campaign_events():
@@ -149,7 +159,8 @@ def campaign_events():
 
     laps is the measured World Tour lap count (tools/wt_laps_measured.tsv)
     when there is one, else the track's Gamedata default; a Burning Lap
-    event (a Special Event time trial) is 1 lap until measured."""
+    event (a Special Event time trial) is 1 lap until measured and a Road
+    Rage event (no lap count) is listed with the neutral value 1."""
     laps = read_laps()
     measured = read_measured()
     pm = trackmap.pair_to_folder()
@@ -163,11 +174,29 @@ def campaign_events():
         ti = p2i.get(pair, -1)
         tlap = laps.get(ti, ("?", 0))[1]
         kind = event_kind(r)
-        if kind == "Burning Lap":
+        if kind in ("Burning Lap", "Road Rage"):
             tlap = 1
         m = measured.get(r["idx"])
         eff = m["laps"] if m else tlap
         out.append((r["order"], r["idx"], kind, ti, folder, eff))
+    return out
+
+
+def read_rr_targets():
+    """event -> (gold, silver, bronze, track pair) from tools/wt_rr_targets.tsv."""
+    path = os.path.join(HERE, "wt_rr_targets.tsv")
+    out = {}
+    if not os.path.exists(path):
+        return out
+    with open(path, encoding="utf-8") as f:
+        for line in f:
+            s = line.strip()
+            if not s or s.startswith("#"):
+                continue
+            p = s.split("\t")
+            if len(p) < 5:
+                continue
+            out[int(p[0])] = (int(p[1]), int(p[2]), int(p[3]), p[4])
     return out
 
 
@@ -231,7 +260,8 @@ def check(manifest):
                 bad += 1
             elif want[idx][1] != laps:
                 src = ("measured" if idx in measured else
-                       "the Burning Lap default" if want[idx][0] == "Burning Lap" else "the track Gamedata")
+                       "the Burning Lap default" if want[idx][0] == "Burning Lap" else
+                       "the Road Rage neutral 1" if want[idx][0] == "Road Rage" else "the track Gamedata")
                 print(f"event {idx}: manifest has {laps} lap(s), {want[idx][1]} from {src}")
                 bad += 1
     for idx in sorted(set(want) - seen):
@@ -296,6 +326,40 @@ def check(manifest):
                 print(f"probe Burning Lap targets: event {ev} set but not in tools/wt_targets.tsv")
                 bad += 1
             print(f"probe Burning Lap target table: {len(bl)} event(s) checked against tools/wt_targets.tsv")
+        # the coop probe's Road Rage takedown target table against
+        # tools/wt_rr_targets.tsv (descending: gold >= silver >= bronze)
+        m = re.search(r"s_event_rr_target\s*(?:\[[^\]]*\])+\s*=\s*\{(.*?)\};", src, re.S)
+        rrt = read_rr_targets()
+        if not m:
+            print("probe Road Rage target table s_event_rr_target: missing")
+            bad += 1
+        else:
+            rr = {}
+            for ev, g, s, b in re.findall(r"\[(\d+)\]\s*=\s*\{\s*(\d+)\s*,\s*(\d+)\s*,\s*(\d+)\s*\}", m.group(1)):
+                rr[int(ev)] = (int(g), int(s), int(b))
+            rr_all = {idx for idx, k in kinds.items() if k == "Road Rage"}
+            for ev, (g, s, b, pair) in sorted(rrt.items()):
+                if ev not in rr_all:
+                    print(f"probe Road Rage targets: event {ev} is not a Road Rage event")
+                    bad += 1
+                    continue
+                r = rows[ev]
+                tpair = f"{r['ta']:08X}:{r['tb']:08X}"
+                if pair.upper() != tpair:
+                    print(f"probe Road Rage targets: event {ev} track {pair} does not match {tpair}")
+                    bad += 1
+                if not (g > s > b > 0):
+                    print(f"probe Road Rage targets: event {ev} targets {g}/{s}/{b} are not descending")
+                    bad += 1
+                got = rr.get(ev)
+                if got != (g, s, b):
+                    print(f"probe Road Rage targets: event {ev} has {got}, targets file wants {g}/{s}/{b}")
+                    bad += 1
+            for ev in sorted(set(rr) - set(rrt)):
+                print(f"probe Road Rage targets: event {ev} set but not in tools/wt_rr_targets.tsv")
+                bad += 1
+            print(f"probe Road Rage target table: {len(rr)} event(s) checked against tools/wt_rr_targets.tsv "
+                  f"(Road Rage is not in the campaign manifest yet)")
     n_meas = sum(1 for idx in want if idx in measured)
     n_bl = sum(1 for idx in want if want[idx][0] == "Burning Lap")
     print(f"{manifest}: {n} event line(s), {bad} mismatch(es), {len(want)} in-scope events "
@@ -316,7 +380,9 @@ def main(argv):
     print()
     print("order  event  kind       tlist  folder      laps  source")
     for order, idx, kind, ti, folder, n in campaign_events():
-        src = "measured" if idx in measured else ("burning-lap 1" if kind == "Burning Lap" else "gamedata")
+        src = ("measured" if idx in measured else
+               "burning-lap 1" if kind == "Burning Lap" else
+               "road-rage n/a" if kind == "Road Rage" else "gamedata")
         print(f"{order:5d}  {idx:5d}  {kind:<11}  {ti:5d}  {folder:<10}  {n:4d}  {src}")
     print()
     counts = {}

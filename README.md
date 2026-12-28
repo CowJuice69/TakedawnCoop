@@ -293,13 +293,22 @@ online lobby has a real Road Rage **GAME MODE** (Options page row GAME MODE
 TEAM SERIES LOCK -> w6 bits 8..15, RED TEAM INFINITE BOOST -> w6 bits
 16..23), and offline the Road Rage events are 180 s battles against 3
 rivals with gold/silver/bronze **takedown targets** in Gamedata.bgd (e.g.
-event 14 9/5/2), the results page taking the medal index from
-`0x73B914`. Research probes: `tools/coop/wt_rr_run.sh <event> <right>
-<region_down>` (offline RR with the probe, `BO3_COOP_LAB_RRDUMP=1` dumps
-the result globals), `tools/coop/rr_lobby_probe.sh` (Options page game
-mode) and `tools/coop/rr_online_probe.sh` (two-copy Road Rage lobby);
-details and open questions in `docs/phase2-findings.md` "Road Rage
-research".
+event 14 9/5/2; `tools/wt_rr_targets.py` -> `tools/wt_rr_targets.tsv`).
+The player's takedowns live at `car + 0x1138`, the medal index at
+`0x73B914` / `car + 0x1144` (0 bronze, 1 silver, 2 gold, 4 none);
+`BO3_COOP_LAB_RRTAKEDOWNS=<n>` pins the local count and validated bronze
+(event 3 with 1 takedown, event 14 with 2) and silver (5) offline. The
+probe carries the dormant Road Rage support (`s_event_rr_target`, the
+lobby mode w5 = 1, the credit of the summed takedowns of the racer
+table), but Road Rage stays out of the manifest until the online Road Rage
+race can be validated: with the online Road Rage game mode the lab race
+did not end in 330-340+ game seconds (even with the local takedowns
+pinned), and the takedowns are not in the networked car state. Research
+probes: `tools/coop/wt_rr_run.sh <event> <right> <region_down>` (offline
+RR; `BO3_COOP_LAB_RRDUMP=1`, `RRDETAIL=1`, `RRFULL=1`, `RRTAKEDOWNS=<n>`),
+`tools/coop/rr_lobby_probe.sh` and `tools/coop/rr_online_probe.sh` (the
+latter with `NO_BURST=1` is ~6x faster); details in
+`docs/phase2-findings.md` "Road Rage research".
 
 `bash tools/coop/late_winner_test.sh` (~10 minutes) checks the finish
 order: the guest (forced 2nd) crosses the line 600 flips before the host

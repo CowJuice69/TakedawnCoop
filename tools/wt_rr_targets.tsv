@@ -1,0 +1,18 @@
+# Road Rage takedown targets (gold, silver, bronze takedowns,
+# descending) from the tracks' Gamedata.bgd event records (track key
+# pair + event key pair + 3 numbers at +0x10); written by
+# tools/wt_rr_targets.py. event<TAB>gold<TAB>silver<TAB>bronze<TAB>track pair
+3	5	3	1	C4BD4000:C4BD58A3
+14	9	5	2	C4E45000:C4BD58A3
+20	10	7	3	31E45000:C4BDA620
+25	12	8	4	90245000:67E5FECC
+26	10	7	5	44BD4000:67E5FE80
+31	12	8	5	6A845000:67E5FEA6
+39	15	8	4	8FFD4000:67E5FECC
+45	14	8	4	6A5D4000:67E5FEA6
+47	20	15	8	0EBD4000:67E63A1B
+48	14	10	6	0EE45000:67E63A1B
+55	16	10	5	9F445000:505305F5
+60	20	14	7	C4BD4000:5053061B
+66	20	12	6	69445000:50534190
+68	24	16	8	C4E45000:5053061B
