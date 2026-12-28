@@ -35,15 +35,18 @@ The 14 f14 == 3 events are the Road Rage events: a 180 s battle against 3
 rivals (offline) with gold / silver / bronze takedown targets in
 tools/wt_rr_targets.tsv (the tracks' Gamedata.bgd records, same layout as
 Burning Lap but descending takedown counts; the probe's s_event_rr_target
-table is checked against the tsv by --check). They are NOT in the campaign
-manifest yet: the co-op rule (the lobby's Road Rage game mode, request
-w5 = 1, and the medal of the players' summed takedowns, car + 0x1138 of the
-racer table's cars) still waits for the online Road Rage validation
-(docs/phase2-findings.md "Road Rage research").
+table is checked against the tsv by --check). In co-op a Road Rage event
+is a 1-lap race in the lobby's Road Rage game mode (lobby request w5 = 1),
+credited with the medal of the two players' summed takedowns (each player's
+own car + 0x1138, exchanged over the co-op side channel) against the
+event's targets, and is done with any medal (docs/phase2-findings.md
+"Road Rage research"). Their car classes (the SERIES LOCK) were measured
+at the offline car select (tools/coop/wt_rr_class.sh,
+tools/wt_rr_nav.txt; tools/wt_laps_measured.tsv).
 
-The campaign manifest (coop_campaign.txt) lists the 46 in-scope events: the
-15 Race, the 15 Face-Off and the 16 Burning Lap events, in progression
-order.
+The campaign manifest (coop_campaign.txt) lists the 60 in-scope events:
+the 15 Race, the 15 Face-Off, the 16 Burning Lap and the 14 Road Rage
+events, in progression order.
 
 Lap counts
 ----------
@@ -151,7 +154,7 @@ def event_kind(r):
     return {1: "Eliminator", 3: "Road Rage", 4: "Burning Lap"}.get(r["f14"], f"f{r['f14']}")
 
 
-CAMPAIGN_KINDS = ("Race", "Face-Off", "Burning Lap")   # Road Rage: pending online validation
+CAMPAIGN_KINDS = ("Race", "Face-Off", "Burning Lap", "Road Rage")
 
 
 def campaign_events():
@@ -160,7 +163,8 @@ def campaign_events():
     laps is the measured World Tour lap count (tools/wt_laps_measured.tsv)
     when there is one, else the track's Gamedata default; a Burning Lap
     event (a Special Event time trial) is 1 lap until measured and a Road
-    Rage event (no lap count) is listed with the neutral value 1."""
+    Rage event (played as a 1-lap race in the online Road Rage game mode)
+    is listed with the neutral value 1."""
     laps = read_laps()
     measured = read_measured()
     pm = trackmap.pair_to_folder()
@@ -358,12 +362,12 @@ def check(manifest):
             for ev in sorted(set(rr) - set(rrt)):
                 print(f"probe Road Rage targets: event {ev} set but not in tools/wt_rr_targets.tsv")
                 bad += 1
-            print(f"probe Road Rage target table: {len(rr)} event(s) checked against tools/wt_rr_targets.tsv "
-                  f"(Road Rage is not in the campaign manifest yet)")
+            print(f"probe Road Rage target table: {len(rr)} event(s) checked against tools/wt_rr_targets.tsv")
     n_meas = sum(1 for idx in want if idx in measured)
     n_bl = sum(1 for idx in want if want[idx][0] == "Burning Lap")
+    n_rr = sum(1 for idx in want if want[idx][0] == "Road Rage")
     print(f"{manifest}: {n} event line(s), {bad} mismatch(es), {len(want)} in-scope events "
-          f"(Race + Face-Off + Burning Lap, {n_bl} Burning Lap), "
+          f"(Race + Face-Off + Burning Lap + Road Rage, {n_bl} Burning Lap, {n_rr} Road Rage), "
           f"{n_meas} measured lap count(s), {len(want) - n_meas} default(s)")
     return 1 if bad else 0
 
@@ -382,7 +386,7 @@ def main(argv):
     for order, idx, kind, ti, folder, n in campaign_events():
         src = ("measured" if idx in measured else
                "burning-lap 1" if kind == "Burning Lap" else
-               "road-rage n/a" if kind == "Road Rage" else "gamedata")
+               "road-rage 1" if kind == "Road Rage" else "gamedata")
         print(f"{order:5d}  {idx:5d}  {kind:<11}  {ti:5d}  {folder:<10}  {n:4d}  {src}")
     print()
     counts = {}

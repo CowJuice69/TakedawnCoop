@@ -68,21 +68,22 @@ can be decided from the online race the mod can run:
 | **Race** | 15 | finish 1st | **in scope**: either player finishes 1st (OR) |
 | **Face-Off** | 15 | beat the lone rival (1st) and win their car | **in scope**: it is a race, so the same 1st-place rule; the title's own evaluation grants the medal (and the car unlock) to eligible players |
 | Grand Prix | 7 GPs / 24 rounds | highest points over 3-4 races | out of scope: a multi-race points series, not a single online race |
-| Road Rage | 14 | reach the takedown target before the time / car runs out | research in progress (2026-12-28): the online lobby has a real **Road Rage game mode** (Options GAME MODE -> lobby request w5 = 1, Blue/Red team series locks in w7/w6, red team boost); offline the events are 180 s battles vs 3 rivals with gold/silver/bronze takedown targets in Gamedata.bgd (validated offline), the takedown counter is `car + 0x1138`. Not in the manifest yet: the co-op rule is the sum of both players' takedowns against the targets (done with any medal), but the online Road Rage match did not end in the lab (330-340+ game s, even with a pinned local takedown count) - the online RR end condition must be validated first |
+| **Road Rage** | 14 | reach the takedown target before the time / car runs out | **in scope**: 1-lap online race in the lobby's **Road Rage game mode** (Options GAME MODE -> lobby request w5 = 1; the online Road Rage race ends after the lobby's laps); the two players' takedowns (each player's own car `+0x1138`, reported over the co-op side channel and summed) are compared with the event's gold / silver / bronze takedown targets (`tools/wt_rr_targets.tsv`); the medal (1..3) is credited, done with any medal |
 | Eliminator | 6 | last car standing (last place out at each lap end) | out of scope: needs the online Eliminator mode and elimination tracking |
 | **Special Event / Burning Lap** | 16 | beat the gold time in one lap (or the special event's own goal) | **in scope**: 1-lap online race; the best lap of either player is compared with the event's gold / silver / bronze target times (`tools/wt_targets.tsv`); the medal (1..3) is credited, done with any medal |
 
-So the campaign manifest lists the **46 in-scope events** in progression
-order: the 15 Race, the 15 Face-Off and the 16 Burning Lap events. The other
-types stay uncredited until a rule and an online mode for them exist. Their
-events still unlock in the career through the title's own evaluation (medals
-seeded from co-op wins open the following events), so a co-op career can
-walk through them.
+So the campaign manifest lists the **60 in-scope events** in progression
+order: the 15 Race, the 15 Face-Off, the 16 Burning Lap and the 14 Road Rage
+events. The other types stay uncredited until a rule and an online mode for
+them exist. Their events still unlock in the career through the title's own
+evaluation (medals seeded from co-op wins open the following events), so a
+co-op career can walk through them.
 
 Lap count: the event's own lap count measured from the game's offline World
 Tour race (`tools/wt_laps_measured.tsv`; see `docs/phase2-findings.md`).
 The track's Gamedata default (3 for circuits, 2 for the longest tracks, 1
-for point-to-point tracks) is only a fallback; a Burning Lap event is 1 lap.
+for point-to-point tracks) is only a fallback; a Burning Lap event is 1 lap
+and a Road Rage event is 1 lap in the online Road Rage game mode.
 
 Car class: the event's measured car class (Compact,
 Muscle, Coupe, Sport, Super) goes into the online lobby's SERIES LOCK (the
@@ -93,8 +94,9 @@ CAR." and opens SELECT CAR filtered to that class.
 
 Campaign status in the lobby: the title's lobby status line gets the event
 and the local campaign progress appended when it fits
-(`... - COOP E14 1L 12/46`), or `COOP ALL DONE` / `COOP NO OPEN EVENT` when
-the host's campaign step has no next event (announced to the guest too).
+(`... - COOP E24 3L 12/60`, `... - COOP E14 RR 12/60`), or `COOP ALL DONE`
+/ `COOP NO OPEN EVENT` when the host's campaign step has no next event
+(announced to the guest too).
 When several campaign events are open and not done (up to 4), the host gets
 the title's own question box as a **campaign card** in the lobby listing
 them (d-pad + A to choose, 9 s timeout or B = the next event, row 0); the

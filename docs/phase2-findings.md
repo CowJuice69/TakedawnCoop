@@ -1004,6 +1004,55 @@ candidate the event is applied directly (no card); with none the
   the guest crediting by track pair while the host did not - fixed by the
   matching tightening above and the lab manifest.
 
+### The campaign step waits for the title's lobby line (2026-12-28)
+
+Found with the 60-event manifest: `campaign_card_test` failed in
+`card-20261228-065038` because the host's CREATE GAME code page sometimes
+opens the lobby by itself only ~70 flips after the game exists (lobby state
+0x01 at flip 2677, the title's own lobby line "Welcome to game HostS" at
+2689): the campaign step then applied after its 90-flip settle, opened the
+card at 2767 and the 9 s card timeout picked row 0 at 2894 - all before
+`td4_host.sh`'s fixed `wait_flips 240` + press `a:400 # this car` (flip
+2925, a press in the already open lobby, state 0x03) and its hostready
+(3045). On slower starts the title stays on the code page (lobby state
+0x00) until the harness press, which is why the earlier runs passed.
+
+- `online.c` / `online.h`: `s_title_line_seq` counts the title's own lobby
+  lines ("Welcome to game NAME", the ones `lobby_line` already logs as
+  `[NET] lobby line: the title's own text`); `bo3_online_title_line_seq()`
+  exposes it.
+- `coop_probe.c` `cp_host_campaign`: the 90-flip settle re-arms whenever the
+  title writes a new lobby line during the lobby visit, so the card opens
+  only after the real lobby (after the title's line, 90 flips later), never
+  on the code page.
+- `tools/headless/td4_host.sh` (coded CREATE GAME): polls for the title's
+  lobby line (up to 400 flips, pressing A only every 30 flips after the
+  first 90 while the line is not there) instead of the fixed 240-flip wait +
+  unconditional press; hostready is written 30 flips after the line. A press
+  in the already open lobby is no longer sent.
+- `campaign_card_test.sh` updated for the 60-event manifest: heading
+  `CO-OP WORLD TOUR 4/60 - CHOOSE EVENT` (profile events 0..3 seeded gold:
+  event 3 is a Road Rage event in the manifest now). PASS in
+  `card-20261228-065857` (card at flip 2696, Down+A picked row 1 = event 6
+  at 2719, both copies credited event 6 and autosaved; part B timeout picked
+  event 4).
+- Regression after the 60-event manifest and this gate
+  (`runs/coop/regression-20261228-071450`, plus `card-20261228-065857` and
+  `pending-20261228-083151`): `campaign_eu_test` PASS (seeding 0..23 gold
+  leaves only event 24 open, no card), `campaign_ui_test` PASS,
+  `campaign_test` PASS (lab manifest, event 4 at 2 laps),
+  `campaign_full_test` PASS (default manifest: event 4, then the second
+  lobby card offers E6 / E8 / E5 and the timeout picks E6; both copies
+  credit both events), `quickplay_campaign_test` PASS (QUICK PLAY lobby:
+  vote blocked, event 4 applied and credited),
+  `campaign_asia_test` PASS (event 58), `campaign_card_test` PASS.
+  `pending_test` failed in that batch only because it still set the lobby
+  to 3 laps for event 4 while the measured event 4 has 2 laps (stale since
+  the lap measurement); with `LAPS=2` it PASSes (`pending-20261228-083151`:
+  host and guest arm event 4 at 2 laps, the guest is killed at the GO, the
+  host credits event 4, and the returning guest gets the pending credit
+  from the host's mask: `pending credit ... event 4 applied: medal -1 -> 3`).
+
 ## Campaign manifest: the 15 Race events, track names and laps
 
 Track names come from two places, both matching: the title's own lobby
@@ -1482,7 +1531,9 @@ never saw a phase 2 -> 3, a `FINISH` or a result; the first probe's host
 was still racing alone at ~330 game seconds. So the online Road Rage end
 condition is target-based (e.g. first team to 5 takedowns - `sub_00061AA0`
 compares `0x73B8A8` and `0x73E088` with 5) or a much longer timer, not the
-offline 180 s.
+offline 180 s. (Superseded below: the 3-lap probe showed the online Road
+Rage race ends after the lobby's laps - 3 laps took ~350 game s - so the
+campaign runs it as a 1-lap race.)
 
 **Takedown counter found (2026-12-28)**: the car object's stats block at
 `car + 0x10D0` is the source of the `0x73B8A0` result summary: the summary
@@ -1497,50 +1548,110 @@ gold, else none). Validated offline with the new lab switch
 2): event 3 (targets 5/3/1) natural autopilot run with 1 takedown -> index
 0 -> `ebx(medal)=1` bronze -> `medals changed: 3:-1>1`; event 14 (targets
 9/5/2) pinned 2 -> index 0 -> bronze `14:-1>1`; pinned 5 -> index 1 ->
-`ebx(medal)=2` silver `14:-1>2`; pinned 9 (gold) retry pending (one run
-stalled in the main menu). `BO3_COOP_LAB_RRDETAIL=1` dumps the racer table
+`ebx(medal)=2` silver `14:-1>2` (a pinned 9 gold offline run stalled in the
+main menu and was not retried; the threshold rule was validated online, see
+below). `BO3_COOP_LAB_RRDETAIL=1` dumps the racer table
 entries and the `car + 0x10D0..0x114C` block of every racer at the RRDUMP
 points.
 
-**Online Road Rage status (2026-12-28)**: pinning the local car's
-takedowns (5) does not end the online RR: host-only pinned 5 ran ~90 game
-seconds; both copies pinned 5 also still racing; the earlier full probes
-ran 330 / 340+ game seconds without a phase 2 -> 3, `FINISH` or result, so
-the online RR end condition is not the offline 180 s timer and not the
-local car counter alone (open: team score / target, or a much longer
-timer). The takedowns are NOT part of the networked car state: the guest's
-view of the host's car keeps `+0x1138 = 0` while the host's own car reads
-the pinned 5 - each client only knows its own car's count (a co-op sum
-needs a side-channel exchange of the two counts at race end). The online
-RR racer table holds only the two players (n=2; the rivals are not in it).
+**Online Road Rage solved (2026-12-28, runs `rr-20261228-045419` and
+`rr-20261228-053443`)**: the online Road Rage game mode (lobby request
+`w5 = 1`) is still a **lap race**: the 3-lap probe (`rr-20261228-045419`,
+`NO_BURST=1`, `RR_WAIT=2300`, both copies pinned to 5) finished all cars
+at ~350 game s (`FINISH ... time=349.300 best=110.200 laps=3`, guest
+350.883 s, the records in the racer table switched to phase 3; the
+`0x73B8A0` record +0x68 = 5, +0x74 = 4 (none) as the quick match has no
+event targets). So the online RR ends after the lobby's lap count (w7 top
+byte): with **1 lap** the race finishes in ~100 game s. The host's
+campaign step gives a Road Rage event laps 1 (`w7 = 0100ss00`, s = the
+event class), `w5 = 1` (mode) and clears the red-team lock byte in `w6`
+(the title's default `w6 = 01010024` already has the red lock 0 and red
+infinite boost 1); the guest takes the host-announced event as for any
+other campaign event.
+
+Takedowns: the local car at `0x73A1D0` (`car + 0x1138`) is live in each
+copy; the peer's car in the racer table (`0x74A7C0` / the other slot) is
+only synced when that peer finishes (guest's copy of the host car showed
+`+0x1138 = 5` at the guest's finish, host's copy of the guest car was
+still 0 at the host's finish flip and updated two flips later), and the
+first finisher's own race record can even have `laps=0`/FLT_MAX best while
+the credit is computed. So the co-op sum cannot rely on the synced stats
+of the first finisher: each copy reports its own count over the side
+channel while the race and its result run (`d[3] = 3`: `d[4]` event,
+`d[5]` count 0..255, `d[6]` phase 2 racing / 3 finished; `cp_rr_side_tick`
+every 4 flips and on change; `vote.c`'s `bo3_vote_flip` now hands
+side-channel packets to `bo3_coop_probe_side_packet` outside the lobby
+too, the lobby path is unchanged). `cp_try_credit_rr` sums the local car's
+count plus the peers' reports and **waits until every reporting peer has
+finished** (phase 3) - then credits; without reports it falls back to the
+synced racer-table counts once every racer is phase 3; after
+`CP_RR_WAIT` = 1500 flips it uses the last known counts. The finish retry
+window for Road Rage is 2400 flips (every 30 flips or on a racer change),
+instead of the 720 of the other kinds. The medal is the summed takedowns
+against the event's gold/silver/bronze targets (descending: >= gold 3 >=
+silver 2 >= bronze 1, else no medal); done with any medal; staged as
+pending kind 1 and evaluated like Burning Lap; journal `CREDIT event=E
+a=-1 b=MEDAL`; side channel `d[3] = 2` medal packets and the host mask
+treat Road Rage like Burning Lap.
+
+Validated online: `tools/coop/rr_test.sh` run `rr-20261228-053443`
+(`BO3_COOP_LAB_GOLD_ALL=14`, `tools/coop/lab_campaign_rr.txt`, host
+`RR_PIN_H=5`, guest `RR_PIN_G=4`, `NO_BURST=1`, no forced finish, no
+RRSUM): host campaign line `event 14 ... lobby request track
+C4E45000:C4BD58A3 laps 1 ... w7 03000000 -> 01000000 series=0 mode=1`,
+lobby-req `... C4E45000 00000000 00000001 01010024 01000000 C4BD58A3 ...`
+(series 0 was the not-yet-measured class then); race arm event 14 open=1
+old medal=-1 on both; `FINISH ... laps=1` ~100 s; side reports host 5 /
+guest 4 during the race; host at its finish waited (`own 5, 1 report(s),
+racer counts 5+0`), received the guest's phase-3 report one flip later ->
+`Road Rage: event 14 takedowns 9 (own 5 + reported 4) targets 9/5/2 ->
+medal 3`; guest `takedowns 9 (own 4 + reported 5) ... -> medal 3`; both
+staged, `eval done ... medals changed: 14:-1>3`, journal `CREDIT
+event=14 a=-1 b=3 c=73`, autosave. (That run's test script flagged only a
+regex typo for w6 which was fixed, 01010024.)
+
+Second online run after the class table was added (`rr-20261228-061518`,
+`RR_PIN_H=5 RR_PIN_G=0`, rebuilt exe): host campaign line `... w7 03000000
+-> 01000300 series=3 mode=1`, lobby-req `... 01010024 01000300 ...`; the
+title showed the CAR SERIES CHANGED prompt on the host (lobby state 0x0F,
+the lab harness pressed through it), both copies loaded the class car and
+joined, the 1-lap race ended naturally (host `FINISH ... time=98.983
+best=97.067 laps=1`, guest `time=93.483`), host `Road Rage: event 14
+takedowns 5 (own 5 + reported 0) targets 9/5/2 -> medal 2`, guest
+`takedowns 5 (own 0 + reported 5) ... -> medal 2`, both `eval done ...
+medals changed: 14:-1>2`, journal `CREDIT event=14 a=-1 b=2 c=72`,
+autosave: `rr_test.sh` PASS (exit 0). This validates the SERIES LOCK
+(w7 series 3), mode 1, the side-channel sum and the silver threshold; the
+earlier run validated gold (sum 9). After the lobby-line gate and the
+`td4_host.sh` lobby-line poll (final binary), `rr_test.sh` PASS again in
+run `rr-20261228-084610` (host campaign flip=2668, `w7 03000000 ->
+01000300 series=3 mode=1`, 1-lap race 98.983 s / 92.017 s, host 5 + guest
+4 = 9 -> both medal 3, `CREDIT event=14 a=-1 b=3 c=73`, autosave).
+Third online run (`rr-20261228-063330`,
+`RR_PIN_H=1 RR_PIN_G=0`, sum 1 < bronze 2): host waited at its finish and
+then used the synced fallback `takedowns 1 (racer counts 1+0) ... -> medal
+0` before the guest's phase-3 report arrived, guest `takedowns 1 (own 0 +
+reported 1) ... -> medal 0`, both `credit: event 14 (Road Rage) takedowns
+1 is below the bronze target 2: no medal, no credit`, no journal CREDIT
+line, both autosaved: `rr_test.sh` PASS (exit 0). So gold (9), silver (5)
+and no-medal (1) are validated online, and both the side-channel sum and
+the synced racer-table fallback were used.
+
+All 14 Road Rage event classes were measured at the offline car select
+with `tools/coop/wt_rr_class.sh <event>...` (`tools/wt_rr_nav.txt`,
+~1.5-2 min per event, no race driven; summary
+`runs/coop/wtrr-cls-log.txt`): 3 COMP; 14, 20 MSCL; 25, 26, 31 CUPE;
+39, 45, 47, 48 SPRT; 55, 60, 66, 68 SUPR (matching the progression's
+series order). They are in `wt_laps_measured.tsv` (kind Road Rage, laps 1)
+and `s_event_series_lock`; `coop_campaign.txt` is regenerated with the 60
+events and `tools/laps.py --check` passes (60 events, 60 measured, all
+three probe tables checked).
+
 Lab speed: `NO_BURST=1` in `tools/headless/td4_stay.sh` skips the frame
 bursts and makes the online lab about 6x faster (lobby ~19 fps, in-race
 ~3.6 fps here); `RECOMP_PB_BACKEND=null` cannot be used for the online lab
 (the online page's CREATE GAME path does not run: no code line, and the
 Options page fields read zero).
-
-The admin code for Road Rage is in `coop_probe.c` but dormant (Road Rage is
-not in `coop_campaign.txt` until the online RR is validated, as agreed):
-`s_event_rr_target[]` (14 events, `tools/wt_rr_targets.tsv`,
-`tools/laps.py --check` verifies it), `cp_event_is_rr`, done with any
-medal, `cp_campaign_apply` writes lobby request `w5 = 1` for a Road Rage
-event (0 otherwise) and clears the red-team lock byte in `w6` (bits 16..23
-red team infinite boost left at the title's default 1), card row/ticker
-`RR`, `cp_try_credit_rr` (sum of `car + 0x1138` over the racer table
-against the gold / silver / bronze takedown targets, `BO3_COOP_LAB_RRSUM`
-override) and the side channel / journal treat Road Rage credits like
-Burning Lap ones (medal packets `d[3] = 2`).
-
-Next for Road Rage co-op: (1) the online RR end condition / team scores
-(a long run with `RR_WAIT` up to ~2300 s reaches ~500 game seconds; or the
-code that ends the online RR match) - if the online RR cannot be validated
-in the lab, Road Rage stays out of the manifest; (2) offline class
-measurement per Road Rage event (nav in `tools/wt_rr_nav.txt` to write);
-(3) retry the pinned 9 (gold) offline validation; (4) when validated: add
-the 14 events to `manifest_gen.py` / `laps.py` (`CAMPAIGN_KINDS`), the
-classes to `s_event_series_lock` / `wt_laps_measured.tsv`, regenerate
-`coop_campaign.txt` (60 events) and run the two-copy `rr_test.sh` /
-`rr_medal_test.sh`.
 
 ## Crash Nav crash: cause and fix (PR #212)
 
@@ -1906,20 +2017,26 @@ and is what `credit_test.sh` copies for the two copies.
 
 ## Still open
 
-- The campaign covers the 46 in-scope events: the 15 Race + 15 Face-Off
-  events (1st-place rule) and the 16 Special Event / Burning Lap events
-  (1-lap race, best lap of either player against the event's target times,
-  done with any medal; section "Burning Lap / Special Event events",
-  `docs/design.md`). Out of scope (not in the manifest, uncredited): Road
-  Rage (14), Eliminator (6) and the 7 Grand Prix (24 rounds) - their win
-  rules would need an online mode and tracking (takedowns, elimination,
-  points); see the table in design.md.
+- The campaign covers the 60 in-scope events: the 15 Race + 15 Face-Off
+  events (1st-place rule), the 16 Special Event / Burning Lap events (1-lap
+  race, best lap of either player against the event's target times, done
+  with any medal; section "Burning Lap / Special Event events") and the 14
+  Road Rage events (1-lap race in the lobby's Road Rage game mode, the two
+  players' summed takedowns against the event's takedown targets, done with
+  any medal; section "Road Rage research", validated online in run
+  `rr-20261228-053443`). Out of scope (not in the manifest, uncredited):
+  Eliminator (6) and the 7 Grand Prix (24 rounds) - their win rules would
+  need an online mode and tracking (elimination, points); see the table in
+  design.md.
 - The World Tour events' own lap counts are not the track Gamedata defaults:
-  event 0's HUD shows LAP 1/2 while the track default is 3. All 46 in-scope
-  events are measured now (sections "Measured World Tour lap counts" and
-  "Burning Lap / Special Event events", `tools/wt_laps_measured.tsv`,
-  `tools/coop/wt_laps_run.sh`, `tools/coop/wt_bl_run.sh`), so
-  `coop_campaign.txt` carries the event's own lap counts.
+  event 0's HUD shows LAP 1/2 while the track default is 3. All 60 in-scope
+  events are measured now (sections "Measured World Tour lap counts",
+  "Burning Lap / Special Event events" and "Road Rage research",
+  `tools/wt_laps_measured.tsv`, `tools/coop/wt_laps_run.sh`,
+  `tools/coop/wt_bl_run.sh`, `tools/coop/wt_rr_class.sh`), so
+  `coop_campaign.txt` carries the event's own lap counts and classes; it is
+  regenerated with the 60 events (60 measured, `tools/laps.py --check`
+  clean).
 - Disconnect-resilience: both halves are in place in the probe: the credit
   journal + recovery at boot (`journal_test.sh`) and the cross-player pending
   credit on the Takedawn side channel (`pending_test.sh`): an eligible guest

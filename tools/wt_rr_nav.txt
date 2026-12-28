@@ -1,0 +1,29 @@
+# tools/wt_rr_nav.txt: how many Right presses move the Crash Nav Select
+# Location map cursor from where it opens (Silver Lake, right 0) to the
+# location of each World Tour Road Rage event (PrgData f14 = 3), with every
+# other event gold (BO3_COOP_LAB_GOLD_ALL=<event>). Region Down: 0 USA,
+# 1 Europe, 2 Far East. Used by tools/coop/wt_rr_class.sh.
+#
+# Map right paths (tools/wt_laps_nav.txt): USA 0 Silver Lake (C3), 1 Silver
+# Lake crash badge, 2 Lakeside Getaway (M1), 3 Waterfront (C1), 4 Mountain
+# Parkway (P2), 5 Kings Of The Road (P1), 6 Downtown (C2); Europe 0 Winter
+# City (C1), 1 Frozen Peak (M1), 2 Alpine (C2), 3 Continental Run (P2), 4
+# Alpine Expressway (P1), 5 Riviera (C3), 6 Coastal Dream (M2), 7 Vineyard
+# (C4); Far East 0 Island Paradise (C3), 1 Tropical Drive (M1), 2 Golden
+# City (C1), 3 Dockside (C2).
+#
+# event  right  left  region_down
+3	6	0	0
+14	6	0	0
+20	4	0	0
+25	7	0	1
+26	2	0	1
+31	5	0	1
+39	7	0	1
+45	5	0	1
+47	6	0	1
+48	6	0	1
+55	2	0	2
+60	3	0	2
+66	1	0	2
+68	3	0	2
