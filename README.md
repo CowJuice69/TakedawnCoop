@@ -393,6 +393,11 @@ For debugging, the interesting lines are:
 
 ## Not yet done
 
+- **Real two-PC internet test**: everything validated so far is one-PC LAN
+  lab; the checklist for the first internet session (build, manifest,
+  server/ports, Race / Burning Lap / Road Rage checks, what to collect) is
+  `docs/internet-test.md`. The main open question there is natural
+  takedowns in a 2-player online Road Rage race (the lab injected them).
 - Real online campaign layer: host picks the event, guest joins, next event;
   the OR rule currently works when both players finish (each copy scans the
   racer array for a 1st place at its own finish). A credit earned but not
