@@ -1004,6 +1004,57 @@ candidate the event is applied directly (no card); with none the
   the guest crediting by track pair while the host did not - fixed by the
   matching tightening above and the lab manifest.
 
+### Co-op UI: co-op lobby line and result notice (2026-12-29)
+
+The co-op campaign is visible in the lobby like part of the title:
+- **Co-op lobby line** (`online.c` `status_tick`, `lobbystatus.c`
+  `bo3_status_coop_line`, `coop_probe.c` `bo3_coop_probe_lobby_badge`): when
+  the mod has an event for the lobby (host: campaign step applied / manual
+  pick; guest: host announcement) the whole title status line is the co-op
+  one, fitted to the 63-character `LINE_UNITS` (64) line:
+  `CO-OP WORLD TOUR E0 2L 0/60 - CODE 7K2MX - HOST: SEND CODE` (host alone,
+  after picking its car), `... - HOST: PRESS START`, `... - WAITING FOR HOST`,
+  `... - PICKING A CAR`, `... - PICK A CAR` (car-series change, lobby state
+  0x0F), `... - STARTING`, `... - STARTING IN N S`, `... - WAITING FOR
+  RACERS`; Road Rage events show `RR` (`E14 RR 0/60`); no next event:
+  `ALL EVENTS DONE` / `NO OPEN EVENT` (`CO-OP TOUR - ALL EVENTS DONE - CODE
+  7K2MX - HOST: PRESS START` when the full `CO-OP WORLD TOUR` prefix would
+  overflow). A vote (`in.voting`) or an unreachable peer keeps the title's
+  own status line plus the old short `COOP ...` suffix (fallback).
+- **Result notice** (`vote.c`: the campaign card box generalized with
+  `s_card_mode` 0 card / 1 notice, `bo3_vote_notice_show/poll/active/close`,
+  A or B closes, `BO3_VOTE_NOTICE_MS` 8000 ms): after a race, back in the
+  plain lobby, the title's box shows `CO-OP WORLD TOUR - RESULT`, the event
+  label (same as the card row: `E4 US/C2_V2 2L`, `E0 SILVER LAKE SOUTHBOUND
+  2L`, `E14 DOWNTOWN NORTHBOUND RR`), the outcome (`GOLD/SILVER/BRONZE MEDAL
+  - CREDITED`, `NO MEDAL - NOT CREDITED`, `LOCKED EVENT - NO CREDIT`, `ALREADY
+  COMPLETED - <medal>`) and a detail row (`BEST LAP %.3f S`, `TAKEDOWNS %d -
+  TARGET %d/%d/%d`, `FINISHED 1ST/2ND`, `FROM AN EARLIER RACE` for a pending
+  credit from the host mask). It is armed on every credit path (staged / no
+  medal / locked / already / pending credit in the lobby) and opened
+  `cp_result_notice_tick` after 60 stable plain-lobby flips: the title opens
+  its own welcome box a few frames after the return to the lobby, and a
+  notice opened before it (after 10 flips was tried first) was replaced by
+  it (runs `notice-20261229-061134`). The host campaign step returns while
+  `bo3_vote_notice_active()`, so the notice comes first, then the next
+  event / the campaign card; START stays held while the box is up.
+- Tests: `tools/coop/notice_test.sh` PASS (`regression-20261229-062259`):
+  event 4 forced finish, both copies log `result notice: event 4: E4 US/C2_V2
+  2L | GOLD MEDAL - CREDITED | FINISHED 1ST/2ND`, the box opens in the lobby
+  (`[VOTE] notice open: 3 row(s), heading 'CO-OP WORLD TOUR - RESULT'`), no
+  press, 8 s timeout (`[VOTE] notice timeout`, closed), then the host applies
+  `host has no next campaign event (all campaign events gold)`; both lobbies
+  show `CO-OP TOUR - ALL EVENTS DONE ...`; the lobby line before the race was
+  `CO-OP WORLD TOUR E4 2L 1/2 - CODE ... - HOST: SEND CODE`. `ticker_test`
+  PASS (new line, `HOST: SEND CODE` / `WAITING FOR HOST`), `campaign_ui_test`
+  PASS (`CO-OP ... NO OPEN EVENT` / `ALL EVENTS DONE`), `campaign_card_test`,
+  `campaign_test`, `manual_announce_test`, `campaign2_test` (notice between
+  race 1 and event 6), `campaign_full_test`, `quickplay_campaign_test` PASS
+  (`regression-20261229-062259`, `regression-20261229-071052`).
+- `INSTALL.txt`/zip: keyboard keys table (Space = A, Backspace/Esc = B,
+  Enter = Start, arrows, F1 overlay) and the co-op lobby line / result notice
+  explained; the Windows zip was rebuilt with the new exe.
+
 ### Dev build graphics defaults (2026-12-29)
 
 The mod is played from the development build (`bin/burnout3.exe`), which is

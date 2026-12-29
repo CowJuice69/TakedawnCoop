@@ -92,16 +92,24 @@ the event's class like the World Tour event does: when the class changes,
 the lobby shows "CAR SERIES HAVE CHANGED FOR THIS EVENT. PLEASE SELECT A NEW
 CAR." and opens SELECT CAR filtered to that class.
 
-Campaign status in the lobby: the title's lobby status line gets the event
-and the local campaign progress appended when it fits
-(`... - COOP E24 3L 12/60`, `... - COOP E14 RR 12/60`), or `COOP ALL DONE`
-/ `COOP NO OPEN EVENT` when the host's campaign step has no next event
-(announced to the guest too).
+Campaign status in the lobby: the title's lobby status line is the co-op
+line when the mod has an event for the lobby: `CO-OP WORLD TOUR E0 2L 0/60 -
+CODE 7K2MX - HOST: SEND CODE` (host alone), `... HOST: PRESS START`, `...
+WAITING FOR HOST`, `... PICKING A CAR`, `... PICK A CAR`, `... STARTING`,
+`... STARTING IN N S`, `... WAITING FOR RACERS`; Road Rage events show `RR`
+(`E14 RR 0/60`); with no next campaign event the badge is `ALL EVENTS DONE`
+/ `NO OPEN EVENT` (`CO-OP TOUR ...` when the full prefix would overflow the
+63-character line). A vote or an unreachable peer keeps the title's own
+status line with the short `COOP ...` suffix.
 When several campaign events are open and not done (up to 4), the host gets
 the title's own question box as a **campaign card** in the lobby listing
 them (d-pad + A to choose, 9 s timeout or B = the next event, row 0); the
 chosen event is applied like the automatic pick (track, laps, class) and
 announced to the guest.
+After a race, back in the lobby, both copies show the same title box as the
+**result notice** (`CO-OP WORLD TOUR - RESULT`: event, medal/credit outcome,
+best lap / takedowns / place; A/B closes it, 8 s timeout); the host's
+campaign step waits for it before the next event or the card.
 
 In QUICK PLAY games (no code) the co-op campaign step owns the lobby's
 track: Takedawn's random track vote is skipped (`bo3_coop_probe_vote_block`)

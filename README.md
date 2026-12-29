@@ -230,20 +230,46 @@ finishes 1st (`place=1/2 time=93.633 laps=1`), the guest 2nd
 autosave. The simulation runs about 3x slower than real time on this PC, so
 a 1-lap race takes ~8-9 minutes of real time.
 
-`bash tools/coop/ticker_test.sh` (~8 minutes) checks the campaign ticker in
-the lobby: the title's own status line gets the chosen event and the local
-profile's campaign progress appended when it fits (`CODE ... - HOST: PRESS
-START WHEN READY - COOP E14 1L 1/2` on the host, `... WAITING FOR THE HOST -
-COOP E14 1L 1/2` on the guest; `done/total` = manifest events gold in the
-local profile) and a host frame is captured for the visual check.
-`bash tools/coop/campaign_ui_test.sh` (~9 minutes) checks the two "no next
+**Co-op lobby line**: when the mod has an event for the lobby, the title's
+whole lobby status line is the co-op one (fits the 63-character line):
+`CO-OP WORLD TOUR E0 2L 0/60 - CODE 7K2MX - HOST: SEND CODE` (host alone,
+send the code to a friend), `... - HOST: PRESS START` (all cars picked),
+`... - WAITING FOR HOST`, `... - PICKING A CAR`, `... - PICK A CAR` (after a
+car-series change), `... - STARTING` / `... - STARTING IN N S`, `... - WAITING
+FOR RACERS`; Road Rage events show `RR` instead of the lap count (`E14 RR
+0/60`); with no next campaign event the badge is `ALL EVENTS DONE` / `NO OPEN
+EVENT` (`CO-OP TOUR - ALL EVENTS DONE - CODE 7K2MX - HOST: PRESS START` when
+the full prefix does not fit; `CO-OP TOUR` is the short prefix). A vote or a
+peer that cannot be reached keeps the title's own status line plus the short
+`COOP ...` suffix. `bash tools/coop/ticker_test.sh` (~4 minutes) checks it
+(fresh profile + default manifest, event 0: `CO-OP WORLD TOUR E0 2L 0/60 -
+CODE ... - HOST: SEND CODE` on the host, the same with `- WAITING FOR HOST`
+/ `- PICKING A CAR` on the guest, and a host frame is captured).
+`bash tools/coop/campaign_ui_test.sh` (~7 minutes) checks the two "no next
 campaign event" texts with the lab manifest `tools/coop/lab_campaign_auto.txt`
 (events 0 and 4 - the default manifest now also lists the Burning Lap
 events, which are open in a fresh profile): with a fresh profile +
 `BO3_COOP_LAB_GOLD=0` (event 0 gold, the rest of the manifest locked) both
-lobbies show `COOP NO OPEN EVENT` (the host announces it on the side channel,
-`d[4]=0xFF`); with every manifest event gold (`BO3_COOP_LAB_GOLD_ALL=1`) the
-host lobby shows `COOP ALL DONE`.
+lobbies show `CO-OP ... NO OPEN EVENT` (the host announces it on the side
+channel, `d[4]=0xFF`); with every manifest event gold
+(`BO3_COOP_LAB_GOLD_ALL=1`) the host lobby shows `CO-OP ... ALL EVENTS DONE`.
+
+**Result notice**: after a race, back in the lobby, both copies show the
+title's own question box with the co-op result: heading `CO-OP WORLD TOUR -
+RESULT`, the event (`E4 US/C2_V2 2L`, `E0 SILVER LAKE SOUTHBOUND 2L`, `E14
+DOWNTOWN NORTHBOUND RR`), the outcome (`GOLD MEDAL - CREDITED`, `SILVER
+MEDAL - CREDITED`, `BRONZE MEDAL - CREDITED`, `NO MEDAL - NOT CREDITED`,
+`LOCKED EVENT - NO CREDIT`, `ALREADY COMPLETED - GOLD`) and a detail row
+(`BEST LAP 137.583 S` for Burning Lap, `TAKEDOWNS 9 - TARGET 9/5/2` for Road
+Rage, `FINISHED 1ST` / `FINISHED 2ND` for a Race, `FROM AN EARLIER RACE` for
+a pending credit from the host's mask). A or B closes it, or 8 s without
+input; the host's campaign step waits for the notice before taking the next
+event / showing the campaign card. `bash tools/coop/notice_test.sh` (~8
+minutes) checks it end to end: event 4 forced finish, both copies set the
+notice (`GOLD MEDAL - CREDITED | FINISHED 1ST/2ND`), the box opens in the
+lobby for 8 s and times out, then the host's campaign step runs (`host has no
+next campaign event (all campaign events gold)`) and the lobby line becomes
+`CO-OP TOUR - ALL EVENTS DONE ...` on both copies.
 
 `bash tools/coop/quickplay_campaign_test.sh` (~10 minutes) checks QUICK PLAY
 lobbies (no game code), where Takedawn's random track vote would otherwise
