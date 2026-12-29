@@ -1004,6 +1004,101 @@ candidate the event is applied directly (no card); with none the
   the guest crediting by track pair while the host did not - fixed by the
   matching tightening above and the lab manifest.
 
+### CO-OP WORLD TOUR in the main menu (2026-12-29)
+
+The co-op campaign has its own main-menu line: **CO-OP WORLD TOUR**, listed
+right below TAKEDAWN ONLINE while online play is on (`xnet_hle_on() != 0`;
+online/internet or local network). Offline the menu stays the title's five
+lines and QUIT.
+
+- **Main menu** (`src/game/mainquit.c`, `mainquit.h`): `bo3_mainquit_layout`
+  is now online-sensitive: online 7 lines (0..4 the title's, 4 = CO-OP WORLD
+  TOUR inserted below TAKEDAWN ONLINE, Driver Details moved to 5, QUIT 6);
+  offline 6 lines (title's 5 + QUIT 5). `bo3_mainquit_coop_line(online)` =
+  4 / -1. `mq_items` copies the titles items/descriptions into the block (7
+  items, CO-OP and QUIT labels/descriptions ours: "CO-OP WORLD TOUR" /
+  "PLAY THE WORLD TOUR TOGETHER"), logs `[MENU] main menu: QUIT listed` and
+  `[MENU] main menu: CO-OP WORLD TOUR listed`. `mq_select` on CO-OP puts the
+  cursor on the title's line 3 (`BO3_XL_MAIN_LIVE_LINE`) for the title's own
+  code to read and calls `bo3_xboxlive_coop_request(1)`: the title's own A
+  on TAKEDAWN ONLINE is what starts the online flow. TAKEDAWN ONLINE calls
+  `bo3_xboxlive_coop_request(0)` (the four lines). Driver Details moved to
+  line 5 is outside the title's next-page switch (0..4), so the cursor is
+  put on 4 for the title; the title saves the line it read in the page, so
+  `s_return_line` (consumed in the next `mq_items`) puts the cursor back on
+  the line the player used when the menu is built again (CO-OP 4, Driver
+  Details 5). The title's flow after line 3: `SELECT GAMERTAG` page (A to
+  continue, as TAKEDAWN ONLINE) → online page (`screen main-menu -> gamertag`
+  → `xbox-live` in the onlinebot probe).
+- **Co-op page** (`src/game/xboxlive.c`, `xboxlive.h`): the title's online
+  page object in its co-op mode (`s_coop_req` from the menu, consumed in
+  `xl_head` when the title builds the page; `s_coop_page` kept while the
+  title rebuilds the page itself: join returns, code entry left, CREATE GAME
+  left, lobby left; `xl_back` resets it and logs `leaving the CO-OP WORLD
+  TOUR page`). Heading: `xl_head` points the page title at "CO-OP WORLD
+  TOUR" (the top-right heading slot the entry already overrides with "JOIN
+  WITH CODE"). Two lines (`XL_COOP_HOST` 0, `XL_COOP_JOIN` 1): `HOST A
+  CO-OP GAME` (the CREATE GAME flow: `xl_create_new("HOST A CO-OP GAME")`,
+  log `HOST A CO-OP GAME chosen (code XXXXX, a public game)`) and `JOIN WITH
+  CODE` (`xl_entry_begin`, the code entry). `xl_create_new`/`xl_entry_begin`
+  are the former inline branches, shared with the four-line page. Cursor
+  mapping `bo3_xboxlive_coop_cursor`: a page cursor saved by the title
+  (`XL_JOIN` after the entry was left, `XL_CREATE` after CREATE GAME was
+  left) maps to row 1 for `XL_JOIN`, else row 0. `xl_items` logs `CO-OP
+  WORLD TOUR page: two lines listed (HOST A CO-OP GAME, JOIN WITH CODE)`.
+- **Description line** (`onlinedesc.c/h`): `bo3_onlinedesc_page(entry, coop)`
+  shows `YOUR OWN CO-OP GAME - SHARE THE CODE` on row 0 and `A FRIEND'S
+  CO-OP GAME BY ITS CODE` on row 1 (with the counts when known); the four
+  lines' message is cleared on the co-op page.
+- **Screens** (headless shots, run `menu-20261229-192032`): the main menu
+  with 7 lines (`coopmenu_main.bmp`), the co-op page (`coopmenu_page.bmp`:
+  heading CO-OP WORLD TOUR top right, HOST A CO-OP GAME highlighted, JOIN
+  WITH CODE below, description line at the bottom) and the host lobby
+  (`coopmenu_lobby.bmp`: `CO-OP WORLD TOUR E0 2L 0/60 - CODE 3TEWW - HOST:
+  SEND CODE`). In a headless run the big red logo at the top left still
+  says XBOX LIVE: that is the heading string table the heading font's W
+  patch replaces with TAKEDAWN ONLINE, and headfont is off in headless
+  builds; the windowed game shows TAKEDAWN ONLINE there (the page heading
+  top right is CO-OP WORLD TOUR).
+- **Tests**: unit tests `tests/mainquit` (online 7/quit 6/coop 4, offline
+  6/quit 5/coop -1) and `tests/xboxlive` (co-op rows and cursor mapping)
+  updated: `bo3_mainquit_test` and `bo3_xboxlive_test` PASS. New
+  `tools/coop/menu_coop_test.sh` (~5.5 minutes, wrapper around
+  `tools/headless/coopmenu_scene.sh`; `RECOMP_ONLINE=lan`): PASS, run
+  `menu-20261229-192032`. `run_nav` (215 s): menu lists CO-OP WORLD TOUR and
+  QUIT; down x4, A → `CO-OP WORLD TOUR chosen`, probe screens main-menu ->
+  gamertag → xbox-live, page lists the two lines; down, A on JOIN WITH CODE
+  → code entry up (`the code entry is up`); B → entry left, page listed
+  again, cursor back on row 1 (A reopens the entry: `JOIN WITH CODE chosen`
+  x2, `the code entry is up` x2); B → `leaving the CO-OP WORLD TOUR page`,
+  main menu built, cursor put back on CO-OP WORLD TOUR (A opens the co-op
+  page again without moving); B, up, A on TAKEDAWN ONLINE → `four lines
+  listed` and no new co-op page line; B, down x2, A on DRIVER DETAILS (line
+  5) → screen main-menu -> unknown, not `CO-OP WORLD TOUR chosen`; B →
+  cursor back on Driver Details (A leaves again); B, down, A on QUIT (line
+  6) → `QUIT chosen`, `[QUIT] asked for: the main menu` (a headless run has
+  no window event loop to end by itself; `mainquit_scene.sh` with a window
+  checks the exit). `run_host` (111 s): CO-OP WORLD TOUR, A on HOST A CO-OP
+  GAME (code 3TEWW) → `CREATE GAME: the title's create state`, `name page
+  skipped`, `[NET] game created` → lobby line `CO-OP WORLD TOUR E0 2L 0/60 -
+  CODE 3TEWW - HOST: SEND CODE` (`campaign flip=2690: host next event 0
+  'Silver Lake Southbound - Race (World Tour event 0)'`).
+- **Scene scripts**: `scene_lib.sh` gets `main_menu_coop_listed`,
+  `to_driver_details [flips]` and `main_menu_details_to_row1` (Driver
+  Details is line 4, or 5 when the CO-OP line is listed: the log says so);
+  `to_garage.sh`, `profile_details.sh`, `menu_entry_scene.sh`,
+  `custom_level_scene.sh`, `custom_music_scene.sh`, `custom_start_scene.sh`,
+  `soundtrack_restart_scene.sh`, `modstab_scene.sh` and
+  `music_folder_change_scene.sh` use them (single-event navigations from
+  Driver Details were 3 ups; 4 when the CO-OP line is listed).
+  `mainquit_scene.sh` and `bo352_mainmenu.sh` move onto the last line / up
+  from line 5: down x6 to QUIT online, and bo352_mainmenu checks every line
+  above QUIT (0..5).
+- Earlier failed runs kept the findings: `menu-20261229-190617` (the flow
+  goes through the title's SELECT GAMERTAG page, A needed),
+  `menu-20261229-190859` (headless QUIT does not end the process; a host
+  alone shows HOST: SEND CODE, HOST: PRESS START needs a guest's car).
+
 ### Co-op UI: co-op lobby line and result notice (2026-12-29)
 
 The co-op campaign is visible in the lobby like part of the title:

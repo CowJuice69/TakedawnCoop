@@ -230,6 +230,23 @@ finishes 1st (`place=1/2 time=93.633 laps=1`), the guest 2nd
 autosave. The simulation runs about 3x slower than real time on this PC, so
 a 1-lap race takes ~8-9 minutes of real time.
 
+**CO-OP WORLD TOUR in the main menu**: while online play is on, the main
+menu lists `CO-OP WORLD TOUR` right below `TAKEDAWN ONLINE` (line 4: BURNOUT
+3 WORLD TOUR, SINGLE EVENT, MULTIPLAYER, TAKEDAWN ONLINE, CO-OP WORLD TOUR,
+DRIVER DETAILS, QUIT; offline the menu stays the title's five lines + QUIT).
+A on it goes through the title's own online flow (SELECT GAMERTAG) into the
+online page in its co-op mode: heading `CO-OP WORLD TOUR` with two lines,
+`HOST A CO-OP GAME` (the CREATE GAME flow: a public game with a code to
+send) and `JOIN WITH CODE` (the code entry). B leaves the page and returns
+to the main menu with the cursor back on CO-OP WORLD TOUR; TAKEDAWN ONLINE
+still opens the four-line page. `bash tools/coop/menu_coop_test.sh` (~8
+minutes) checks both copies (headless, `RECOMP_ONLINE=lan`): the line lists,
+opens the co-op page, JOIN WITH CODE opens the entry and B returns to the
+co-op page on that row, B returns to the main menu on the line,
+TAKEDAWN ONLINE is the four lines, DRIVER DETAILS (line 5) and QUIT (line 6)
+still work; HOST A CO-OP GAME makes the game through the title's create
+state and the lobby shows the co-op campaign's event 0 in the lobby line.
+
 **Co-op lobby line**: when the mod has an event for the lobby, the title's
 whole lobby status line is the co-op one (fits the 63-character line):
 `CO-OP WORLD TOUR E0 2L 0/60 - CODE 7K2MX - HOST: SEND CODE` (host alone,

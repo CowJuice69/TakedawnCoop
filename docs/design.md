@@ -92,6 +92,14 @@ the event's class like the World Tour event does: when the class changes,
 the lobby shows "CAR SERIES HAVE CHANGED FOR THIS EVENT. PLEASE SELECT A NEW
 CAR." and opens SELECT CAR filtered to that class.
 
+Entry point: the main menu lists **CO-OP WORLD TOUR** right below TAKEDAWN
+ONLINE while online play is on (line 4; DRIVER DETAILS moves to 5, QUIT to
+6; offline CO-OP is not listed and QUIT is line 5). A on it runs the title's
+own online flow (SELECT GAMERTAG) into the online page in its co-op mode:
+heading `CO-OP WORLD TOUR`, two lines, `HOST A CO-OP GAME` (CREATE GAME's
+flow) and `JOIN WITH CODE` (the code entry); B leaves the page and puts the
+cursor back on CO-OP WORLD TOUR; TAKEDAWN ONLINE stays the four-line page.
+
 Campaign status in the lobby: the title's lobby status line is the co-op
 line when the mod has an event for the lobby: `CO-OP WORLD TOUR E0 2L 0/60 -
 CODE 7K2MX - HOST: SEND CODE` (host alone), `... HOST: PRESS START`, `...
