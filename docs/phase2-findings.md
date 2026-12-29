@@ -1015,7 +1015,7 @@ window and looked broken next to the installed Takedawn.exe. The fork now
 gives non-headless development builds the same desktop defaults (`main.c`,
 the `else` branch of the fork-runtime picture block no longer guards on
 `BO3_RELEASE_BUILD`); `--headless` lab runs keep the stock picture, and a
-`s settings.toml` value still wins over the defaults. Log check of a normal
+`settings.toml` value still wins over the defaults. Log check of a normal
 launch: `[ENHANCE] render.scale=3 present.filter=linear present.fullscreen=1
 ... display.widescreen=1 ... present.aspect=auto (16:9)`, `[PRESENT] post
 passes: AA SMAA, sharpen 0.30 (1920x1440)`, `[UISCALE] 2D art upscaling on
