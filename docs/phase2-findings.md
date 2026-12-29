@@ -1004,6 +1004,24 @@ candidate the event is applied directly (no card); with none the
   the guest crediting by track pair while the host did not - fixed by the
   matching tightening above and the lab manifest.
 
+### Dev build graphics defaults (2026-12-29)
+
+The mod is played from the development build (`bin/burnout3.exe`), which is
+not a `BO3_RELEASE` build: `main.c` only gave the desktop first-start picture
+(fullscreen, 16:9 + HUD fix, linear filter, render scale 3, SMAA, sharpening
+0.30, menu/HUD upscaling 2x, LOD bias auto, far vehicle/scenery detail) to
+`BO3_RELEASE_BUILD`, so the mod opened the stock 640x480 4:3 nearest-filter
+window and looked broken next to the installed Takedawn.exe. The fork now
+gives non-headless development builds the same desktop defaults (`main.c`,
+the `else` branch of the fork-runtime picture block no longer guards on
+`BO3_RELEASE_BUILD`); `--headless` lab runs keep the stock picture, and a
+`s settings.toml` value still wins over the defaults. Log check of a normal
+launch: `[ENHANCE] render.scale=3 present.filter=linear present.fullscreen=1
+... display.widescreen=1 ... present.aspect=auto (16:9)`, `[PRESENT] post
+passes: AA SMAA, sharpen 0.30 (1920x1440)`, `[UISCALE] 2D art upscaling on
+(2x, super-xbr)`. The Windows zip (`dist/TakedawnCoop-RoadRage-win64.zip`)
+was rebuilt with the new exe.
+
 ### The campaign step waits for the title's lobby line (2026-12-28)
 
 Found with the 60-event manifest: `campaign_card_test` failed in
