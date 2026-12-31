@@ -391,7 +391,7 @@ With a fresh profile (`saves-fresh-ref`), the normal World Tour screens
   count is 2, not the track's Gamedata default 3 (measured later, see
   "Measured World Tour lap counts").
 
-`coop_campaign.txt` (repo root; `BO3_COOP_CAMPAIGN` overrides its path) lists
+`takedawn/coop_campaign.txt` (`BO3_COOP_CAMPAIGN` overrides its path) lists
 campaign events, one per line:
 
 ```
@@ -518,6 +518,32 @@ before the title's autosave), it stages gold and runs the title's profile
 evaluation again. The title reloads the profile at the main menu, which
 replaces the in-memory medals, so the check simply runs again and re-applies
 it; once the profile on disk has the gold, the check does nothing.
+
+### Which profile a journal record belongs to (branch fix/bug-review)
+
+Read from the generated C and three saves, checked in a harness outside the
+game; not yet run in the lab.
+
+- `profile + 0` is the save stamp: `sub_0001BD50`, called only by the save
+  (`sub_00018300`), writes the local time there:
+  `((((year % 100 * 12 + month - 1) * 31 + day - 1) * 24 + hour) * 60 +
+  minute) * 60 + second`. `profile + 4` is the play time (float seconds),
+  `profile + 8` the driver name, "BURNOUT" in all our saves, so no identity.
+- The stamp goes into the slot's buffer (`0x42F018 + slot * 0xEA00`), not into
+  the profile in memory, which keeps the one it was loaded with. Setting a
+  profile to its defaults (`sub_0001AF70`) does not clear it either.
+- A load and a reset are told by who calls the evaluation `sub_0001BE60`:
+  return address `0x1849A` (`sub_00018440`, copied from a save) or `0x1B610`
+  (`sub_0001B5C0`, defaults).
+
+Records end in ` p=<stamp>`. When a save is made the journal gets
+`SAVE p=<new> q=<old>`; a record counts for the save it names and for the
+saves made from it. Not credited: records of another profile, of a later save
+than the loaded one (a restored backup), and records without a stamp (older
+builds), which stay in the file. Saves made while the mod is off are not
+linked, so older records no longer count after one. A Burning Lap or Road
+Rage race completed without a medal writes `NOMEDAL`, which ends its
+eligibility for a pending credit. Incomplete lines are ignored.
 
 `bash tools/coop/journal_test.sh` verifies this end to end:
 
@@ -797,7 +823,7 @@ The mod is now **on by default**; no `BO3_COOP_*` flag is needed to play:
   `BO3_COOP_LAB_TRACK`, `BO3_COOP_LAPS`, `BO3_COOP_FORCE_FINISH`,
   `BO3_COOP_FORCE_PLACE`.
 - Manifest: `BO3_COOP_CAMPAIGN` or `coop_campaign.txt` in the working
-  directory. Journal: `BO3_COOP_JOURNAL`, else
+  directory, else beside the exe. Journal: `BO3_COOP_JOURNAL`, else
   `<RECOMP_SAVE_DIR>/coop_journal.txt`, else `coop_journal.txt`.
 
 `bash tools/coop/default_test.sh` (user profile `build/td3/saves-ref`, lab

@@ -77,8 +77,8 @@ bash tools/coop/credit_test.sh
 ```
 
 It starts host and guest from `build/coop/saves-fresh-ref` (a fresh profile
-with event 0 open and no medal), uses the repo-root `coop_campaign.txt`
-manifest (currently only event 0: Silver Lake track pair and 3 laps) and
+with event 0 open and no medal), uses the `takedawn/coop_campaign.txt`
+manifest (60 events; event 0 is the Silver Lake track pair and 2 laps) and
 plays an online race with the lab-only
 forced finishes: host 1st, guest 2nd. The guest must still credit event 0
 through the racer-array "any racer 1st" rule. It waits for both copies to

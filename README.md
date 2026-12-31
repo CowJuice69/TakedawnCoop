@@ -81,7 +81,9 @@ an event-4 race is credited, the guest's game is killed right after its
 credit and before the title's autosave, and a recovery copy on the
 uncredited save must re-stage and evaluate event 4 from the journal
 (`PASS: the guest's event 4 credit was journaled before the kill and
-recovered ...`).
+recovered ...`). A credit is recovered only into the save that earned it or
+a later save of the same profile (branch `fix/bug-review`, not yet run in the
+lab; `docs/phase2-findings.md` "Which profile a journal record belongs to").
 
 `bash tools/coop/campaign_test.sh` (~9 minutes) checks the host campaign
 step (`BO3_COOP_HOST_NEXT=1`): with the lab manifest
@@ -296,7 +298,8 @@ campaign owns the lobby's track: no vote in this game`), the title's own
 quick play countdown starts the race, and the race is the campaign event
 (fresh profile + `BO3_COOP_LAB_GOLD=0,1,2,3`: event 4 Downtown Northbound,
 2 laps, COMPACT, `w7 02000200`, both copies credit and autosave). With
-`BO3_COOP_HOST_NEXT=0` (lab manual track pick) the vote still runs.
+`BO3_COOP_HOST_NEXT=0` (lab manual track pick), or when the host has no
+campaign event to play, the vote still runs.
 
 **Campaign card**: when the host's campaign step has several open, not-done
 manifest events (up to 4), it opens the title's own question box as a small
@@ -329,7 +332,7 @@ packet with event + medal). `bash tools/coop/bl_medal_test.sh` (~22 minutes)
 checks the medal mapping with the lab lap override `BO3_COOP_LAB_BLAP`:
 best lap 125 s on event 2 (targets 116/132/160 s) -> silver 2 on both copies
 (journal `CREDIT event=2 a=-1 b=2`, autosave); best lap 200 s -> no medal,
-no credit, no journal line. `bash tools/coop/bl_test.sh` (~20 minutes) runs
+no credit, no `CREDIT` line. `bash tools/coop/bl_test.sh` (~20 minutes) runs
 a natural 1-lap race (no forced finish, no override) on event 2 (Waterfront
 Westbound, 1 lap, COMPACT, `w7 01000200`): the guest finishes 1st with best
 lap 137.583 s, the host 2nd (own best 144.783 s), and both copies credit
@@ -364,8 +367,9 @@ too; the first finisher waits for the other's finished report). The credit
 is the medal of the summed counts against the event's targets (done with
 any medal; pending medal kind 1, journal `CREDIT`, side channel `d[3] = 2`
 medal packets, as for Burning Lap). If no side report arrives the synced
-racer-table counts are used once every racer has finished, and after 1500
-flips without the other finishing the last known counts are used.
+racer-table counts are used once every racer has finished, and when the
+race is left (or 1500 flips pass) without the other finishing the last known
+counts are used.
 `bash tools/coop/rr_test.sh` (~14 minutes, `NO_BURST=1`: `RR_PIN_H=5
 RR_PIN_G=4 bash tools/coop/rr_test.sh`) checks event 14 (`BO3_COOP_LAB_GOLD_ALL=14`,
 `tools/coop/lab_campaign_rr.txt`): the host applies `track
@@ -375,7 +379,7 @@ credit gold 3, journal `CREDIT event=14 a=-1 b=3`, autosave (run
 `rr-20261228-053443`; `RR_PIN_H=5 RR_PIN_G=0` -> sum 5 -> silver 2, with
 the measured class `w7 01000300 series=3` and the title's CAR SERIES
 CHANGED prompt, `rr_test.sh` PASS in run `rr-20261228-061518`;
-`RR_PIN_H=1 RR_PIN_G=0` -> sum 1 -> no medal, no credit, no journal line,
+`RR_PIN_H=1 RR_PIN_G=0` -> sum 1 -> no medal, no credit, no `CREDIT` line,
 both autosave, PASS in run `rr-20261228-063330`). The 14
 event classes were measured with
 `tools/coop/wt_rr_class.sh` (COMP 3; MSCL 14, 20; CUPE 25, 26, 31; SPRT
@@ -416,14 +420,14 @@ bash tools/coop/credit_test.sh
 It takes about 7-10 minutes and prints PASS with the `[COOP]` credit lines.
 Logs are left under `runs/coop/credit-<timestamp>/` (host/log.txt,
 guest/log.txt). The test uses `build/coop/saves-fresh-ref` (fresh Profile 1)
-and the repo-root `coop_campaign.txt` manifest (the 60 in-scope Race + Face-Off + Burning Lap + Road Rage events).
+and the `takedawn/coop_campaign.txt` manifest (the 60 in-scope Race + Face-Off + Burning Lap + Road Rage events).
 
 For debugging, the interesting lines are:
 
 ```
 [COOP] campaign manifest 'coop_campaign.txt': 60 event(s)
-[COOP] race arm flip=...: campaign event 0 'Silver Lake Southbound - Race (World Tour event 0)' matched track EA5D4000:C4BD58C9 laps 3 ... [snapshot at GO]   (host)
-[COOP] race arm flip=...: host-announced campaign event 0 '...' matched track EA5D4000:C4BD58C9 laps 3 ... [snapshot at GO]   (guest)
+[COOP] race arm flip=...: campaign event 0 'Silver Lake Southbound - Race (World Tour event 0)' matched track EA5D4000:C4BD58C9 laps 2 ... [snapshot at GO]   (host)
+[COOP] race arm flip=...: host-announced campaign event 0 '...' matched track EA5D4000:C4BD58C9 laps 2 ... [snapshot at GO]   (guest)
 [COOP] racers go+180 ... car=... phase=2 place=... (host and guest cars)
 [COOP] FINISH: place=1/2 ...            (host)
 [COOP] FINISH: place=2/2 ...            (guest)
@@ -441,24 +445,13 @@ For debugging, the interesting lines are:
   server/ports, Race / Burning Lap / Road Rage checks, what to collect) is
   `docs/internet-test.md`. The main open question there is natural
   takedowns in a 2-player online Road Rage race (the lab injected them).
-- Real online campaign layer: host picks the event, guest joins, next event;
-  the OR rule currently works when both players finish (each copy scans the
-  racer array for a 1st place at its own finish). A credit earned but not
-  yet autosaved is journaled and recovered at the next start
-  (`tools/coop/journal_test.sh`); an eligible player who leaves before their
-  own finish gets the pending credit when they return (`tools/coop/pending_test.sh`
-  via the track-vote side channel). The campaign state is the journal's
-  CREDIT set; a host-chosen next event and campaign sync are still to do.
-- Campaign manifest has event 0 and event 4 (the next Race); there is no
-  host-chosen next-event progression yet. For event 4 the lab unlocks the
-  campaign track in the lobby with the env flag `BO3_COOP_LAB_TRACK`; the
-  mod itself should set that offered-track flag (0x44D0CC) when the host
-  picks the next campaign event.
-- A guest still has no lap count in its lobby request and there is no
-  campaign-state sync yet (the host chooses the event and the guest joins
-  manually with the code in the lab).
-- The guest has no lap count in its lobby request (matches manifest by
-  track pair, first match): keep one manifest line per track pair until the
-  guest learns the laps.
-- In-game campaign UI.
-- A natural real finish: autopilot races on this PC are too slow to finish.
+- **Lab runs of branch `fix/bug-review`** (journal bound to a save, the
+  lobby's live event, Road Rage with a player dropping out, the vote with no
+  campaign event, the menu line): compiled and checked outside the game only.
+- A pending credit is matched by event only: there is no id for the race it
+  comes from (`docs/phase2-findings.md` "Notes / limits").
+- The guest cannot read the lobby's game mode and has no lap count in its
+  lobby request; it relies on the host's announcement and, when it is set at
+  the GO, the race's own lap count.
+- PAL builds: the mod is NTSC-U only.
+- Natural takedowns in a 2-player online Road Rage race (see above).

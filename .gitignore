@@ -5,5 +5,6 @@
 /xboxrecomp/
 /build/
 /runs/
+/dist/
 __pycache__/
 *.pyc

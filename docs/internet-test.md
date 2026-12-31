@@ -17,9 +17,10 @@ Road Rage). The online transport itself is Takedawn's (see
    Road Rage) and the same NTSC-U game data (Takedawn's `Burnout 3 Takedown`
    data folder). A copy of the checkout's `bin/` plus the data folder and
    `coop_campaign.txt` is enough; the second PC does not need the source.
-2. **`coop_campaign.txt` from the repo root** (60 events, Road Rage included)
-   in the working directory the game is started from, or point
-   `BO3_COOP_CAMPAIGN` at it. **Both PCs must use the same manifest**; at the
+2. **`coop_campaign.txt` from the `takedawn/` checkout** (60 events, Road
+   Rage included) beside the exe or in the working directory the game is
+   started from, or point `BO3_COOP_CAMPAIGN` at it. Without it no race is
+   credited. **Both PCs must use the same manifest**; at the
    GO the guest takes the host's event announcement, but manual runs match
    by track/laps.
 3. **No lab switches** for a real test: leave `BO3_COOP_*` unset (the mod is
@@ -49,14 +50,14 @@ Road Rage). The online transport itself is Takedawn's (see
 
 ## Test procedure
 
-1. **Connect**: both start the game, go to `TAKEDAWN ONLINE`, enter their
-   online names. The main menu/online page should show the server's player
+1. **Connect**: both start the game, choose `CO-OP WORLD TOUR` in the main
+   menu (below `TAKEDAWN ONLINE`), enter their online names. The main menu/online page should show the server's player
    count and games waiting (if not, the server address or internet
    connection is the problem, not the mod).
-2. **Host**: `CREATE GAME`. Note the five-letter code in the lobby's top
-   line (`CODE XXXXX`). The host lobby shows
-   `WAITING FOR PLAYERS ... - HOST: PRESS START WHEN READY`, the campaign
-   ticker (`... - COOP E0 2L 0/60` etc.) and either applies the next event
+2. **Host**: `HOST A CO-OP GAME`. Note the five-letter code in the lobby's
+   top line. The line shows the campaign's event and the state
+   (`CO-OP WORLD TOUR E0 2L 0/60 - CODE XXXXX - HOST: SEND CODE`, later
+   `HOST: PRESS START`), and the host either applies the next event
    directly or opens the **campaign card** (question box listing up to 4
    open events; d-pad moves, A picks, B dismisses to row 0, 9 s timeout
    picks row 0).
@@ -64,8 +65,8 @@ Road Rage). The online transport itself is Takedawn's (see
    `SERIES LOCK` (the event's car class, e.g. event 14 = Muscle) differs
    from the car picked, the title shows **CAR SERIES HAVE CHANGED FOR THIS
    EVENT. PLEASE SELECT A NEW CAR.** and the car list is filtered to the
-   event's class - pick a car of that class. The guest lobby ticker should
-   show the same event (`COOP E<event> ...`).
+   event's class - pick a car of that class. The guest's lobby line should
+   show the same event (`CO-OP WORLD TOUR E<event> ...`).
 4. **Race**: host presses Start. Both copies run the race; at the GO both
    logs show `race arm ... campaign event <N> '...' matched track ... laps
    ... (open=... old medal=...)` (host: campaign event; guest:
@@ -97,7 +98,7 @@ Road Rage). The online transport itself is Takedawn's (see
   channel) but gets `credit: event N was NOT unlocked ... REFUSED` and no
   profile change; the host (or the other player) still credits.
 - A credit earned but not yet autosaved is journaled (`coop_journal.txt`)
-  and recovered at the next start. A guest that leaves before its own finish
+  and recovered at the next start of the same profile. A guest that leaves before its own finish
   gets the pending credit from the host's lobby mask when it returns to the
   host's lobby (journal `ARM open=1` + host `CREDIT` record).
 
@@ -131,9 +132,12 @@ Road Rage). The online transport itself is Takedawn's (see
       host sees CAR SERIES CHANGED and both players pick a car of the class
       before starting.
 - [ ] UI: campaign card row for a Road Rage event ends in ` RR` (e.g.
-      `E14 DOWNTOWN NORTHBOUND RR`), ticker shows `COOP E14 RR <done>/60`.
+      `E14 DOWNTOWN NORTHBOUND RR`), lobby line shows `E14 RR <done>/60`.
 - [ ] If the host quits mid-race/disconnects, the guest gets the title's
       host-left flow; no credit is expected for a race that never finished.
+      If a player drops out and the other one finishes, the finisher's log
+      shows `race left after <n> flips: own <a> + reported <b>` and the medal
+      of those counts.
       If the guest disconnects after its own finish/credit, its journal
       recovers the credit at the next start (and the host's lobby mask
       re-grants it on return).
@@ -144,7 +148,8 @@ Road Rage). The online transport itself is Takedawn's (see
   useful ones: `campaign manifest`, `campaign flip=...`, `lobby-req ...`,
   `race arm ...`, `FINISH:`, `Road Rage: ...`, `credit: ...`,
   `eval done ...`, `credit sync: ...`, `pending credit ...`).
-- `coop_journal.txt` from both save directories (or `BO3_COOP_JOURNAL`).
+- `coop_journal.txt` from both PCs: in the folder the game runs in, unless
+  `RECOMP_SAVE_DIR` or `BO3_COOP_JOURNAL` says otherwise.
 - The five-letter game code, the online names, and the server used (for the
   server log).
 - Whether a direct link or the relay carried the race (Takedawn's own
