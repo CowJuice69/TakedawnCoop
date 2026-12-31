@@ -1,0 +1,34 @@
+name: Release
+
+# The mod's source is in a separate repository, so the zip is built locally and
+# pushed to the branch release-assets/<tag>. This workflow checks it against the
+# SHA-256 in docs/releases/<tag>.md and publishes it as a pre-release.
+on:
+  push:
+    tags: ["coop-pre*"]
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/checkout@v4
+        with:
+          ref: release-assets/${{ github.ref_name }}
+          path: assets
+      - name: Verify the zip and publish
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.ref_name }}
+        run: |
+          set -euo pipefail
+          notes="docs/releases/${TAG}.md"
+          test -f "$notes"
+          zip="$(ls assets/*.zip)"
+          sum="$(sha256sum "$zip" | cut -d' ' -f1)"
+          grep -qi "$sum" "$notes" || { echo "SHA-256 $sum is not in $notes" >&2; exit 1; }
+          gh release create "$TAG" "$zip" --verify-tag --prerelease \
+            --title "Takedawn Co-op World Tour: pre-release ${TAG#coop-pre}" --notes-file "$notes"
