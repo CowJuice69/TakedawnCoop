@@ -259,6 +259,12 @@ def check(manifest):
                 print(f"event {idx}: duplicate manifest line")
                 bad += 1
             seen.add(idx)
+            if idx in rows:
+                r = rows[idx]
+                if (int(parts[1], 16), int(parts[2], 16)) != (r["ta"], r["tb"]):
+                    print(f"event {idx}: manifest track {parts[1]}:{parts[2]} does not match the event's track "
+                          f"{r['ta']:08X}:{r['tb']:08X}")
+                    bad += 1
             if idx not in want:
                 print(f"event {idx}: not an in-scope World Tour event ({kinds.get(idx, '?')})")
                 bad += 1
