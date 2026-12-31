@@ -119,6 +119,27 @@ After a race, back in the lobby, both copies show the same title box as the
 best lap / takedowns / place; A/B closes it, 8 s timeout); the host's
 campaign step waits for it before the next event or the card.
 
+**Update notice (next release, coop-pre3)**: the Windows build carries its
+release number in `src/game/coop_release.h` (`COOP_RELEASE_NUMBER 3`, tag
+`coop-pre3`). When the player uses the co-op menu (the CO-OP WORLD TOUR line
+or page), one background thread per start asks the public releases list
+`https://api.github.com/repos/CowJuice69/TakedawnCoop/releases?per_page=20`
+with WinHTTP (HTTPS, 5 s timeouts, 1 MB body limit, generic User-Agent, no
+user data, no redirects). `src/game/coop_update_parse.c` takes the highest N
+of the non-draft tags that are exactly `coop-pre<digits>` (list order
+ignored, draft ignored, malformed JSON rejected, huge N saturated); if
+N > built, the bottom description line of the co-op page shows
+`Co-op pre-release N is available. Both players need the same version.
+github.com/CowJuice69/TakedawnCoop/releases` (only N comes from the
+response; the URL is a constant). It never downloads or installs anything,
+is silent on any failure, and does not touch the simulation or the online
+protocol. `BO3_COOP_UPDATE=0` turns it off; it is also off with
+`BO3_COOP=0`, in headless runs and in the lab scripts. Non-Windows and PAL
+builds compile a stub. The parser and notice text are unit tested
+(`tests/coopupdate`); the live request and the on-screen notice have not
+been run yet. Pre-release 2 has no such check, so pre-release 2 users must
+update to pre-release 3 by hand once.
+
 In QUICK PLAY games (no code) the co-op campaign step owns the lobby's
 track: Takedawn's random track vote is skipped (`bo3_coop_probe_vote_block`)
 so it cannot replace the event's track; the quick play countdown starts the
@@ -160,7 +181,7 @@ network ports). Later milestones need real internet testing on a second PC.
   `C:\Users\User\AppData\Local\Programs\Takedawn`.
 - Game data installed at
   `C:\Users\User\AppData\Local\Takedawn\Game\Burnout 3 Takedown`.
-- Work root: `C:\Users\User\Documents\Opencode\TakedawnCoop`.
+- Work root: `C:\Users\User\Documents\Opencode\Jogos\TakedawnCoop`.
 - Source: `takedawn` at tag `v0.3.1`, branch `coop`; toolkit `xboxrecomp` at
   tag `takedawn-0.3.1`.
 - Game data linked into the checkout as `Burnout 3 Takedown` (junction).

@@ -5,7 +5,7 @@ Verified 2026-12-25 on one Windows PC with the dev build
 
 ## What is already set up
 
-- Build: `C:\Users\User\Documents\Opencode\TakedawnCoop\takedawn\bin\burnout3.exe`
+- Build: `C:\Users\User\Documents\Opencode\Jogos\TakedawnCoop\takedawn\bin\burnout3.exe`
   and `SDL2.dll`, from `tools/win/build-mingw.sh`.
 - Game data: the checkout's `Burnout 3 Takedown` is a junction to the
   installed data at `%LOCALAPPDATA%\Takedawn\Game\Burnout 3 Takedown`.
@@ -31,7 +31,7 @@ Run from Git Bash in the `takedawn` checkout:
 export RECOMP_ONLINE=lan
 HOST_CREATE=1 HOST_CODED=1 HOST_TAG=HostA HOST_ID=10.77.0.1 \
 SCENE_TIMEOUT=240 BIN=./bin/burnout3.exe \
-  bash tools/headless/td3_host.sh /c/Users/User/Documents/Opencode/TakedawnCoop/runs/td3/host2
+  bash tools/headless/td3_host.sh /c/Users/User/Documents/Opencode/Jogos/TakedawnCoop/runs/td3/host2
 ```
 
 The driver reaches the online page, chooses CREATE GAME, creates the game,
@@ -45,7 +45,7 @@ It uses LAN, port offset 30860 and title address 10.77.0.1.
 ```bash
 export RECOMP_ONLINE=lan
 SCENE_TIMEOUT=240 BURST_N=1 BIN=./bin/burnout3.exe \
-  bash tools/headless/td3_quick.sh /c/Users/User/Documents/Opencode/TakedawnCoop/runs/td3/guest2 found
+  bash tools/headless/td3_quick.sh /c/Users/User/Documents/Opencode/Jogos/TakedawnCoop/runs/td3/guest2 found
 ```
 
 It uses LAN, port offset 30850 and title address 10.77.0.2. In mode `found`
@@ -75,6 +75,11 @@ From Git Bash in the `takedawn` checkout:
 ```bash
 bash tools/coop/credit_test.sh
 ```
+
+The lab scripts in `takedawn/tools/coop/` export `BO3_COOP_UPDATE=0`
+(and `tools/headless/scene_lib.sh` does too), so lab runs never check
+GitHub for a newer co-op release (the update notice is described in
+`docs/design.md` and the README).
 
 It starts host and guest from `build/coop/saves-fresh-ref` (a fresh profile
 with event 0 open and no medal), uses the `takedawn/coop_campaign.txt`

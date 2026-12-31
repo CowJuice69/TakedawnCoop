@@ -405,6 +405,37 @@ the Takedawn side channel (the track vote's 24-byte channel); the guest,
 whose journal has the same race id, applies the pending credit (`pending credit ... event 4 applied:
 medal -1 -> 3`, `CREDIT event=4` in its journal).
 
+## Update notice (next release: coop-pre3)
+
+The Windows build from branch `feat/update-notice` carries its release number
+in one place, `src/game/coop_release.h` (`COOP_RELEASE_NUMBER 3`,
+`COOP_RELEASE_TAG "coop-pre3"`). When the player uses the co-op menu (selects
+CO-OP WORLD TOUR or opens that page), one background thread per start sends a
+single HTTPS GET to
+`https://api.github.com/repos/CowJuice69/TakedawnCoop/releases?per_page=20`
+(WinHTTP, 5 s timeouts, 1 MB body limit, generic User-Agent, no user data, no
+redirects). The pure parser in `src/game/coop_update_parse.c` takes the
+highest N of the non-draft tags that match exactly `coop-pre<digits>`
+(regardless of list order); if N is higher than the built number, the bottom
+description line of the CO-OP WORLD TOUR page shows:
+
+`Co-op pre-release N is available. Both players need the same version. github.com/CowJuice69/TakedawnCoop/releases`
+
+Only N comes from the response; the URL is a constant in the program. The
+notice never downloads or installs anything, is silent on any failure, never
+blocks the start, and does not change the game, the simulation or the online
+protocol. `BO3_COOP_UPDATE=0` turns it off; it is also off with `BO3_COOP=0`,
+in headless runs, and in the lab scripts (`tools/coop/*.sh` and
+`tools/headless/scene_lib.sh` export `BO3_COOP_UPDATE=0`). Non-Windows and PAL
+builds compile a stub. The parser and notice text have unit tests
+(`tests/coopupdate`, `ctest -R bo3_coopupdate`); the build compiles, but the
+live request and the on-screen notice have **not** been run in the game yet.
+
+**Pre-release 2 users must update by hand once**: pre-release 2 has no update
+check, so it cannot show this notice. Extract the pre-release 3 zip into a
+new folder and start `JOGAR.bat` as before; from pre-release 3 on, newer
+pre-releases show the notice.
+
 ## Quick test (Git Bash, from `takedawn/`)
 
 Close any running Takedawn/burnout3 first, and wait ~15 s after a previous
@@ -450,6 +481,9 @@ For debugging, the interesting lines are:
   that all players have the same mod and events, the locked event notice, the
   lobby's live event, Road Rage with a player dropping out, the vote with no
   campaign event, the menu line): compiled and checked outside the game only.
+- The update notice (branch `feat/update-notice`) is unit tested and
+  compiled, but has not been run in the game or against the live GitHub
+  Releases API, and no pre-release 3 zip has been built or published.
 - The guest cannot read the lobby's game mode itself; it relies on the mode
   the host announces.
 - PAL builds: the mod is NTSC-U only.
