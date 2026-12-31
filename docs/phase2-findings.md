@@ -506,8 +506,11 @@ CREDIT event=4 a=-1 b=3 c=9 flip=4488   a = old medal, b = new medal, c = open c
 REFUSED / GOLD event=E ...              gate refused / already gold, nothing staged
 ```
 
-Path: `BO3_COOP_JOURNAL` when set, else `<RECOMP_SAVE_DIR>/coop_journal.txt`,
-else `coop_journal.txt` in the working directory. The lab scripts set it per
+Path: `BO3_COOP_JOURNAL` when set, else `coop_journal.txt` in the save folder
+(`recomp_save_dir`: `RECOMP_SAVE_DIR`, else `%APPDATA%\Takedawn`, or `data/Saves`
+beside a portable copy). Older builds kept it in the working directory: when
+the save folder has none, that one is copied there (whole or not at all) and
+left as it is. The lab scripts set it per
 copy inside the run folder (`<rundir>/coop_journal.txt`) so copies never
 share a journal and old runs do not leak into new ones.
 
@@ -544,6 +547,34 @@ builds), which stay in the file. Saves made while the mod is off are not
 linked, so older records no longer count after one. A Burning Lap or Road
 Rage race completed without a medal writes `NOMEDAL`, which ends its
 eligibility for a pending credit. Incomplete lines are ignored.
+
+### Side channel version 2 (branch feat/coop-improvements)
+
+The bytes are in `src/game/coop_proto.h`. Checked with unit tests and a
+harness outside the game; not yet run in the lab.
+
+- **Framing**: the toolkit's packet is always 48 bytes with 24 of data, at most
+  40 a second from one player and 32 waiting. Takedawn 0.3.1 without the mod
+  looks only at data that starts with 1 or 2 (the track vote). Version 1 builds
+  drop a packet whose third byte is not 1. So neither reacts to version 2.
+- **Who fits**: every guest sends its version and manifest hash (events, tracks
+  and laps in order; names do not count). The host sends its own with the
+  lobby's event, laps, game mode, race id and verdict. On another version,
+  another manifest, or a player who sends nothing for 600 flips, both sides
+  show `CO-OP OFF: ...` and the race is not armed. A version 1 guest sends
+  nothing in a lobby, so it counts as a player without a matching mod; it is
+  the older code there that decides what that guest credits itself.
+- **Race id**: 32 bits, made by the host, new after each race; the journal has
+  it as ` r=<id>`. The host tells the results (`CREDIT`, and `GOLD` with the
+  race's medal in `a`) of its last 32 races with an id, one every 20 flips,
+  newest first. A guest takes one only when its journal has `ARM a=1` for the
+  same event and id on this save, without a result of its own. Records without
+  an id never settle a pending credit.
+- **No announcement, no credit**: the guest no longer matches the manifest by
+  track when it heard nothing from the host, nor does the host when its lobby
+  had no event decided.
+- **Locked event**: the lobby line says `E<n> LOCKED FOR YOU` when the event is
+  neither open nor done in the local profile.
 
 `bash tools/coop/journal_test.sh` verifies this end to end:
 
@@ -583,6 +614,9 @@ profile is still below gold. The application path is the same as the
 recovery one (stage gold + title evaluation + `CREDIT` record).
 
 ## Cross-player pending credit (runs pending-20261226-062154, -063709)
+
+The packets described here and in the next sections are version 1; branch
+`feat/coop-improvements` replaced them, see "Side channel version 2" below.
 
 The second half of "no loss on disconnect": an eligible player who leaves
 before their own finish gets the credit when they come back. It uses the
@@ -824,7 +858,7 @@ The mod is now **on by default**; no `BO3_COOP_*` flag is needed to play:
   `BO3_COOP_FORCE_PLACE`.
 - Manifest: `BO3_COOP_CAMPAIGN` or `coop_campaign.txt` in the working
   directory, else beside the exe. Journal: `BO3_COOP_JOURNAL`, else
-  `<RECOMP_SAVE_DIR>/coop_journal.txt`, else `coop_journal.txt`.
+  `coop_journal.txt` in the save folder.
 
 `bash tools/coop/default_test.sh` (user profile `build/td3/saves-ref`, lab
 manifest `tools/coop/lab_campaign_event14.txt`, no probe/credit/host-next

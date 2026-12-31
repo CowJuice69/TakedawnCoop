@@ -66,7 +66,11 @@ Road Rage). The online transport itself is Takedawn's (see
    from the car picked, the title shows **CAR SERIES HAVE CHANGED FOR THIS
    EVENT. PLEASE SELECT A NEW CAR.** and the car list is filtered to the
    event's class - pick a car of that class. The guest's lobby line should
-   show the same event (`CO-OP WORLD TOUR E<event> ...`).
+   show the same event (`CO-OP WORLD TOUR E<event> ...`), or
+   `E<event> LOCKED FOR YOU` when it is not open in the guest's profile (no
+   credit for the guest). `CO-OP OFF: ...` on both sides means that the mod
+   versions or manifests differ, or that a player has no matching mod: the
+   game can be played, but nobody gets co-op credit.
 4. **Race**: host presses Start. Both copies run the race; at the GO both
    logs show `race arm ... campaign event <N> '...' matched track ... laps
    ... (open=... old medal=...)` (host: campaign event; guest:
@@ -148,8 +152,10 @@ Road Rage). The online transport itself is Takedawn's (see
   useful ones: `campaign manifest`, `campaign flip=...`, `lobby-req ...`,
   `race arm ...`, `FINISH:`, `Road Rage: ...`, `credit: ...`,
   `eval done ...`, `credit sync: ...`, `pending credit ...`).
-- `coop_journal.txt` from both PCs: in the folder the game runs in, unless
-  `RECOMP_SAVE_DIR` or `BO3_COOP_JOURNAL` says otherwise.
+- `coop_journal.txt` from both PCs: in the save folder
+  (`%APPDATA%\Takedawn`), unless `RECOMP_SAVE_DIR` or `BO3_COOP_JOURNAL` says
+  otherwise. Older builds kept it in the folder the game runs in; that one is
+  copied once and left there.
 - The five-letter game code, the online names, and the server used (for the
   server log).
 - Whether a direct link or the relay carried the race (Takedawn's own

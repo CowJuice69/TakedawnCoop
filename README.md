@@ -99,8 +99,8 @@ two races in one session (stay mode) on
 was credited (`PASS: one session advanced on its own from event 4 (2 laps)
 to event 6 (1 lap) and both copies credited each event.`).
 
-The host also announces the event it chose on the side channel (`d[3]=1`,
-event index + laps), so the guest takes that event directly instead of
+The host also announces the event it chose on the side channel (event index,
+laps, game mode, race id), so the guest takes that event directly instead of
 matching the manifest by track pair. `bash tools/coop/event_sync_test.sh`
 (~10 minutes) checks it with the ambiguous lab manifest
 `tools/coop/lab_campaign_samepair.txt` (decoy event 14 at 1 lap listed
@@ -327,8 +327,8 @@ tracks' Gamedata.bgd (`tools/wt_targets.py` -> `tools/wt_targets.tsv` ->
 validated all 16 offline against the medal the title itself awards (~3-5 min
 per event, summary `runs/coop/wtbl-log.txt`: 16/16 match, bronze / silver /
 no medal cases seen). A Burning Lap event counts as done with any medal; the
-journal and the pending credit carry the medal (side channel `d[3] = 2`
-packet with event + medal). `bash tools/coop/bl_medal_test.sh` (~22 minutes)
+journal and the pending credit carry the medal (the side channel's
+result packet). `bash tools/coop/bl_medal_test.sh` (~22 minutes)
 checks the medal mapping with the lab lap override `BO3_COOP_LAB_BLAP`:
 best lap 125 s on event 2 (targets 116/132/160 s) -> silver 2 on both copies
 (journal `CREDIT event=2 a=-1 b=2`, autosave); best lap 200 s -> no medal,
@@ -365,8 +365,8 @@ phase 2 racing / 3 finished; sent while the race and its result run -
 `vote.c` now hands side-channel packets to the probe outside the lobby
 too; the first finisher waits for the other's finished report). The credit
 is the medal of the summed counts against the event's targets (done with
-any medal; pending medal kind 1, journal `CREDIT`, side channel `d[3] = 2`
-medal packets, as for Burning Lap). If no side report arrives the synced
+any medal; pending medal kind 1, journal `CREDIT`, the side channel's
+result packets, as for Burning Lap). If no side report arrives the synced
 racer-table counts are used once every racer has finished, and when the
 race is left (or 1500 flips pass) without the other finishing the last known
 counts are used.
@@ -400,9 +400,9 @@ autosave (`PASS: the guest (forced 2nd, first across the line) credited event
 `bash tools/coop/pending_test.sh` (~15 minutes) checks the cross-player
 pending credit: the guest is killed at the GO of the event-4 race (only
 `ARM event=4 a=1` in its journal), the host credits event 4 alone, and when
-the guest returns to a new lobby the host broadcasts its campaign credit
-mask on the Takedawn side channel (the track vote's 24-byte channel); the
-guest applies the pending credit (`pending credit ... event 4 applied:
+the guest returns to a new lobby the host tells its last races' results on
+the Takedawn side channel (the track vote's 24-byte channel); the guest,
+whose journal has the same race id, applies the pending credit (`pending credit ... event 4 applied:
 medal -1 -> 3`, `CREDIT event=4` in its journal).
 
 ## Quick test (Git Bash, from `takedawn/`)
@@ -445,13 +445,12 @@ For debugging, the interesting lines are:
   server/ports, Race / Burning Lap / Road Rage checks, what to collect) is
   `docs/internet-test.md`. The main open question there is natural
   takedowns in a 2-player online Road Rage race (the lab injected them).
-- **Lab runs of branch `fix/bug-review`** (journal bound to a save, the
+- **Lab runs of branches `fix/bug-review` and `feat/coop-improvements`**
+  (journal bound to a save and kept in the save folder, race ids, the check
+  that all players have the same mod and events, the locked event notice, the
   lobby's live event, Road Rage with a player dropping out, the vote with no
   campaign event, the menu line): compiled and checked outside the game only.
-- A pending credit is matched by event only: there is no id for the race it
-  comes from (`docs/phase2-findings.md` "Notes / limits").
-- The guest cannot read the lobby's game mode and has no lap count in its
-  lobby request; it relies on the host's announcement and, when it is set at
-  the GO, the race's own lap count.
+- The guest cannot read the lobby's game mode itself; it relies on the mode
+  the host announces.
 - PAL builds: the mod is NTSC-U only.
 - Natural takedowns in a 2-player online Road Rage race (see above).
