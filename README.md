@@ -454,3 +454,7 @@ For debugging, the interesting lines are:
   the host announces.
 - PAL builds: the mod is NTSC-U only.
 - Natural takedowns in a 2-player online Road Rage race (see above).
+
+## Credits
+
+Created and maintained by [CowJuice69](https://github.com/CowJuice69). Bug fixes and code review with help from [Claude](https://claude.com) (Anthropic).
